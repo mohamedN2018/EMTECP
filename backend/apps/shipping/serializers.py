@@ -15,8 +15,16 @@ class ShippingZoneSerializer(serializers.ModelSerializer):
     class Meta:
         model = ShippingZone
         fields = (
-            "id", "name", "code", "countries", "is_default",
-            "center_lat", "center_lng", "radius_km", "is_geo", "created_at",
+            "id",
+            "name",
+            "code",
+            "countries",
+            "is_default",
+            "center_lat",
+            "center_lng",
+            "radius_km",
+            "is_geo",
+            "created_at",
         )
         read_only_fields = ("id", "is_geo", "created_at")
         extra_kwargs = {

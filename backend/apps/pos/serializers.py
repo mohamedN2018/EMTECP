@@ -35,7 +35,9 @@ class PosConnectionSerializer(serializers.ModelSerializer):
 
 
 class PosConnectionCreateSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="Cashier")
+    name = serializers.CharField(
+        max_length=120, required=False, allow_blank=True, default="Cashier"
+    )
     webhook_url = serializers.URLField(required=False, allow_blank=True, default="")
 
 
@@ -92,6 +94,8 @@ class PosSupplierSerializer(serializers.ModelSerializer):
 
 
 class PosSupplierConnectSerializer(serializers.Serializer):
-    provider = serializers.CharField(max_length=80, required=False, allow_blank=True, default="q-shop POS")
+    provider = serializers.CharField(
+        max_length=80, required=False, allow_blank=True, default="q-shop POS"
+    )
     api_url = serializers.URLField()
     api_key = serializers.CharField(max_length=255, trim_whitespace=True)

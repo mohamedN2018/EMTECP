@@ -13,8 +13,8 @@ import { t } from '@/i18n';
 const ui = useUiStore();
 
 const DEFAULT = {
-  platform_name: 'q-shop',
-  support_email: 'support@q-shop.com',
+  platform_name: 'EMTECP',
+  support_email: 'support@emtecp.com',
   support_phone: '+0121234567890',
   address: '123 Market Street, Cairo',
   facebook: '',
@@ -70,7 +70,7 @@ onMounted(async () => {
       <!-- Identity -->
       <section class="card p-6">
         <h2 class="mb-4 flex items-center gap-2 font-semibold"><StoreIcon class="h-5 w-5 text-primary-600" /> {{ $t('platformSettings.identity') }}</h2>
-        <FormField v-model="form.platform_name" :label="$t('platformSettings.platformName')" :hint="$t('platformSettings.platformNameHint')" placeholder="q-shop" maxlength="60" />
+        <FormField v-model="form.platform_name" :label="$t('platformSettings.platformName')" :hint="$t('platformSettings.platformNameHint')" placeholder="EMTECP" maxlength="60" />
       </section>
 
       <!-- Contact (shown in the storefront footer + top bar) -->
@@ -78,7 +78,7 @@ onMounted(async () => {
         <h2 class="mb-1 flex items-center gap-2 font-semibold"><Phone class="h-5 w-5 text-primary-600" /> {{ $t('platformSettings.contact') }}</h2>
         <p class="mb-4 text-sm text-muted">{{ $t('platformSettings.contactHint') }}</p>
         <div class="grid gap-5 sm:grid-cols-2">
-          <FormField v-model="form.support_email" :label="$t('platformSettings.supportEmail')" type="email" placeholder="support@q-shop.com" />
+          <FormField v-model="form.support_email" :label="$t('platformSettings.supportEmail')" type="email" placeholder="support@emtecp.com" />
           <FormField v-model="form.support_phone" :label="$t('platformSettings.supportPhone')" placeholder="+0121234567890" />
           <FormField v-model="form.address" :label="$t('platformSettings.address')" class="sm:col-span-2" placeholder="123 Market Street, Cairo" maxlength="200" />
         </div>

@@ -88,7 +88,9 @@ class PosService(BaseService):
 
     # --- Inbound: the cashier sells, the warehouse deducts ---
     @atomic
-    def record_sale(self, *, connection: PosConnection, items: list[dict], reference: str = "") -> list[dict]:
+    def record_sale(
+        self, *, connection: PosConnection, items: list[dict], reference: str = ""
+    ) -> list[dict]:
         """Deduct each sold line from the store's default warehouse and ledger it.
 
         ``items`` is ``[{"sku": str, "quantity": int}, ...]``. The whole sale is
@@ -136,7 +138,9 @@ class PosService(BaseService):
         "rejected": "cancelled",
     }
 
-    def record_order_status(self, *, connection: PosConnection, external_id: str, status: str, note: str = ""):
+    def record_order_status(
+        self, *, connection: PosConnection, external_id: str, status: str, note: str = ""
+    ):
         """Map a cashier status onto the matching store order (by its number) and
         apply it. Unknown statuses are accepted but ignored so the cashier is never
         blocked. Returns the order."""
@@ -168,9 +172,7 @@ class PosService(BaseService):
     # --- Helpers ---
     @staticmethod
     def _variant(*, store, sku: str) -> ProductVariant:
-        variant = ProductVariant.all_objects.filter(
-            store=store, sku=sku, is_deleted=False
-        ).first()
+        variant = ProductVariant.all_objects.filter(store=store, sku=sku, is_deleted=False).first()
         if variant is None:
             raise NotFoundError(
                 f"No product variant with SKU '{sku}' in this store.", code="unknown_sku"
@@ -260,7 +262,7 @@ class PosSupplierService(BaseService):
             try:
                 with transaction.atomic():
                     was_new = self._upsert(store=store, connection=connection, item=item)
-            except Exception as exc:  # noqa: BLE001 — resilient bulk import
+            except Exception as exc:
                 logger.warning("POS import skipped product %s: %s", item.get("id"), exc)
                 skipped += 1
                 continue
@@ -325,7 +327,14 @@ class PosSupplierService(BaseService):
             )
         address = order.shipping_address if isinstance(order.shipping_address, dict) else {}
         address_str = "، ".join(
-            p for p in (address.get("line1"), address.get("line2"), address.get("city"), address.get("region")) if p
+            p
+            for p in (
+                address.get("line1"),
+                address.get("line2"),
+                address.get("city"),
+                address.get("region"),
+            )
+            if p
         )
         payload = {
             "external_id": order.number,
@@ -417,9 +426,7 @@ class PosSupplierService(BaseService):
             store=store, is_connected=True, is_deleted=False
         ).first()
         if connection is None:
-            raise NotFoundError(
-                "No cashier system is connected to this store.", code="no_cashier"
-            )
+            raise NotFoundError("No cashier system is connected to this store.", code="no_cashier")
         return self.push_order(connection=connection, order=order)
 
     # --- Upsert one external product ---
@@ -432,7 +439,9 @@ class PosSupplierService(BaseService):
         published = item.get("is_active", True)
         category = self._category(store=store, name=item.get("category"))
 
-        product, ref = self._match(store=store, connection=connection, external_id=external_id, barcode=barcode)
+        product, ref = self._match(
+            store=store, connection=connection, external_id=external_id, barcode=barcode
+        )
         product_data = {
             "name": item["name"],
             "name_en": item.get("name_en") or "",
@@ -456,7 +465,9 @@ class PosSupplierService(BaseService):
             store=store, product=product, is_default=True, is_deleted=False
         ).first()
         if variant is None:
-            variant_data["sku"] = self._free_sku(store=store, candidates=[item.get("sku"), barcode, external_id])
+            variant_data["sku"] = self._free_sku(
+                store=store, candidates=[item.get("sku"), barcode, external_id]
+            )
             variant_data["is_default"] = True
             self.catalog.create_variant(store=store, product=product, data=variant_data)
         else:

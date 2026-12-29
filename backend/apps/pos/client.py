@@ -9,7 +9,6 @@ are retried a few times; a 401 is surfaced as an invalid-key error.
 from __future__ import annotations
 
 import json
-import socket
 import urllib.error
 import urllib.request
 from urllib.parse import quote
@@ -49,7 +48,15 @@ class PosOutOfStockError(DomainError):
 
 
 class PosSupplierClient:
-    def __init__(self, *, api_url: str, api_key: str, store_name: str = "", store_url: str = "", timeout: int = 8):
+    def __init__(
+        self,
+        *,
+        api_url: str,
+        api_key: str,
+        store_name: str = "",
+        store_url: str = "",
+        timeout: int = 8,
+    ):
         self.base = (api_url or "").rstrip("/")
         self.api_key = api_key
         self.store_name = store_name
@@ -73,7 +80,7 @@ class PosSupplierClient:
         return headers
 
     def _request(self, method: str, path: str, *, data=None, retries: int = 1):
-        # Keep the total blocking budget (attempts × timeout) well under the
+        # Keep the total blocking budget (attempts x timeout) well under the
         # server's worker timeout so a slow/unreachable POS fails fast with a
         # clear error rather than hanging into a gateway 500.
         headers = self._headers()
@@ -103,7 +110,7 @@ class PosSupplierClient:
                     attempt += 1
                     continue
                 raise PosUnavailableError(f"The cashier system returned HTTP {exc.code}.") from exc
-            except (urllib.error.URLError, socket.timeout, OSError) as exc:
+            except (TimeoutError, urllib.error.URLError, OSError) as exc:
                 if attempt < retries:
                     attempt += 1
                     continue

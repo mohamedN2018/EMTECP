@@ -26,15 +26,34 @@ IMPORT_URL = reverse("v1:pos:supplier-import")
 STORE_SUMMARY = {"store": "سوبر ماركت النيل", "provider": "q-shop POS", "productCount": 46}
 PRODUCTS = [
     {
-        "id": "u-cola", "name": "كوكاكولا كانز 330 مل", "name_en": "Coca-Cola Cans 330ml",
-        "description": None, "sku": None, "barcode": "5449000000996", "price": 12.0,
-        "cost": 8.0, "stock": 34, "category": "المشروبات", "image_url": None,
-        "type": "STANDARD", "is_active": True,
+        "id": "u-cola",
+        "name": "كوكاكولا كانز 330 مل",
+        "name_en": "Coca-Cola Cans 330ml",
+        "description": None,
+        "sku": None,
+        "barcode": "5449000000996",
+        "price": 12.0,
+        "cost": 8.0,
+        "stock": 34,
+        "category": "المشروبات",
+        "image_url": None,
+        "type": "STANDARD",
+        "is_active": True,
     },
     {
-        "id": "u-chips", "name": "شيبسي", "name_en": "Chips", "description": None,
-        "sku": None, "barcode": "6221031492891", "price": 10.0, "cost": 6.0, "stock": 5,
-        "category": "سناكس", "image_url": None, "type": "STANDARD", "is_active": True,
+        "id": "u-chips",
+        "name": "شيبسي",
+        "name_en": "Chips",
+        "description": None,
+        "sku": None,
+        "barcode": "6221031492891",
+        "price": 10.0,
+        "cost": 6.0,
+        "stock": 5,
+        "category": "سناكس",
+        "image_url": None,
+        "type": "STANDARD",
+        "is_active": True,
     },
 ]
 
@@ -49,7 +68,9 @@ CONNECT_BODY = {
 def mock_pos(monkeypatch):
     """Stub the outbound HTTP client so no real network call happens."""
     monkeypatch.setattr(PosSupplierClient, "verify", lambda self: dict(STORE_SUMMARY))
-    monkeypatch.setattr(PosSupplierClient, "fetch_products", lambda self: [dict(p) for p in PRODUCTS])
+    monkeypatch.setattr(
+        PosSupplierClient, "fetch_products", lambda self: [dict(p) for p in PRODUCTS]
+    )
 
 
 def _connect(store_client, store, owner):
@@ -88,11 +109,16 @@ def test_connect_rejects_bad_key(store_client, make_store, monkeypatch):
     assert resp.json()["error_code"] == "pos_invalid_key"
 
 
-def test_employee_without_settings_cannot_connect(store_client, make_store, make_user, add_member, mock_pos):
+def test_employee_without_settings_cannot_connect(
+    store_client, make_store, make_user, add_member, mock_pos
+):
     store, owner = make_store()
     employee = make_user()
     add_member(store, employee, StoreRole.EMPLOYEE, permissions=["catalog"])
-    assert store_client(employee, store).post(SUPPLIER_URL, CONNECT_BODY, format="json").status_code == 403
+    assert (
+        store_client(employee, store).post(SUPPLIER_URL, CONNECT_BODY, format="json").status_code
+        == 403
+    )
 
 
 # --- Import ----------------------------------------------------------------
@@ -181,7 +207,11 @@ def test_client_sends_browser_user_agent(monkeypatch):
         captured["key"] = req.get_header("X-api-key")
         return _FakeResp(b'{"store":"S","productCount":1}')
 
-    monkeypatch.setattr(client_mod.security, "open_public_url", lambda req, timeout=None: _fake_urlopen(req, timeout))
+    monkeypatch.setattr(
+        client_mod.security,
+        "open_public_url",
+        lambda req, timeout=None: _fake_urlopen(req, timeout),
+    )
     PosSupplierClient(api_url="https://x/api", api_key="k").verify()
     assert "Mozilla/5.0" in (captured["ua"] or "")
     assert captured["key"] == "k"
@@ -206,7 +236,9 @@ def test_arabic_store_name_header_is_latin1_safe():
 def test_non_json_response_becomes_unavailable_not_500(monkeypatch):
     """A 200 with a non-JSON body is surfaced as a clean error, never a 500."""
     monkeypatch.setattr(
-        client_mod.security, "open_public_url", lambda req, timeout=None: _FakeResp(b"<html>oops</html>")
+        client_mod.security,
+        "open_public_url",
+        lambda req, timeout=None: _FakeResp(b"<html>oops</html>"),
     )
     client = PosSupplierClient(api_url="https://q-shop.example/api", api_key="k")
     with pytest.raises(PosUnavailableError):
@@ -262,8 +294,14 @@ def test_push_order_maps_items_and_skips_unmapped(make_store, make_variant, monk
     )
     for v, price in ((variant, "50.00"), (unmapped, "50.00")):
         OrderItem.objects.create(
-            store=store, order=order, variant=v, product_name=v.sku, sku=v.sku,
-            unit_price=price, quantity=2, line_total="100.00",
+            store=store,
+            order=order,
+            variant=v,
+            product_name=v.sku,
+            sku=v.sku,
+            unit_price=price,
+            quantity=2,
+            line_total="100.00",
         )
 
     captured = {}
@@ -299,17 +337,29 @@ def test_push_order_raises_when_no_line_maps_to_cashier(make_store, make_variant
         store=store, provider="q-shop POS", api_url="https://x/api", api_key="k", is_connected=True
     )
     order = Order.objects.create(
-        store=store, user=owner, number="ORD-NO-MAP", total="100.00",
-        tax_total="0.00", discount_total="0.00", shipping_address={},
+        store=store,
+        user=owner,
+        number="ORD-NO-MAP",
+        total="100.00",
+        tax_total="0.00",
+        discount_total="0.00",
+        shipping_address={},
     )
     OrderItem.objects.create(
-        store=store, order=order, variant=unmapped, product_name="x", sku="LOCAL-ONLY",
-        unit_price="50.00", quantity=2, line_total="100.00",
+        store=store,
+        order=order,
+        variant=unmapped,
+        product_name="x",
+        sku="LOCAL-ONLY",
+        unit_price="50.00",
+        quantity=2,
+        line_total="100.00",
     )
 
     called = {"pushed": False}
     monkeypatch.setattr(
-        client_mod.PosSupplierClient, "push_order",
+        client_mod.PosSupplierClient,
+        "push_order",
         lambda self, payload: called.update(pushed=True) or {"id": "tx"},
     )
     with pytest.raises(ConflictError) as exc:
@@ -335,12 +385,23 @@ def test_push_order_raises_when_cashier_returns_no_id(make_store, make_variant, 
         store=store, connection=conn, external_id="CASHIER-2", product=product
     )
     order = Order.objects.create(
-        store=store, user=owner, number="ORD-NOID", total="50.00",
-        tax_total="0.00", discount_total="0.00", shipping_address={},
+        store=store,
+        user=owner,
+        number="ORD-NOID",
+        total="50.00",
+        tax_total="0.00",
+        discount_total="0.00",
+        shipping_address={},
     )
     OrderItem.objects.create(
-        store=store, order=order, variant=variant, product_name="x", sku="MAP-2",
-        unit_price="50.00", quantity=1, line_total="50.00",
+        store=store,
+        order=order,
+        variant=variant,
+        product_name="x",
+        sku="MAP-2",
+        unit_price="50.00",
+        quantity=1,
+        line_total="50.00",
     )
     # Cashier answers 200 but with no id → not confirmed.
     monkeypatch.setattr(
@@ -362,9 +423,13 @@ def test_check_cashier_stock_flags_shortfall(make_store, make_variant, monkeypat
     conn = PosSupplierConnection.objects.create(
         store=store, provider="q-shop POS", api_url="https://x/api", api_key="k", is_connected=True
     )
-    PosImportedProduct.objects.create(store=store, connection=conn, external_id="C-1", product=product)
+    PosImportedProduct.objects.create(
+        store=store, connection=conn, external_id="C-1", product=product
+    )
 
-    monkeypatch.setattr(client_mod.PosSupplierClient, "fetch_products", lambda self: [{"id": "C-1", "stock": 1}])
+    monkeypatch.setattr(
+        client_mod.PosSupplierClient, "fetch_products", lambda self: [{"id": "C-1", "stock": 1}]
+    )
     svc = PosSupplierService()
     assert svc.check_cashier_stock(store=store, lines=[(variant, 3)]) == [product.name]
     assert svc.check_cashier_stock(store=store, lines=[(variant, 1)]) == []
@@ -395,7 +460,9 @@ def test_manual_push_requires_cashier_and_confirmed(make_store):
     from apps.orders.models import Order
 
     store, owner = make_store()
-    order = Order.objects.create(store=store, user=owner, number="ORD-2", status="confirmed", total="10.00")
+    order = Order.objects.create(
+        store=store, user=owner, number="ORD-2", status="confirmed", total="10.00"
+    )
     # No cashier linked → clean not-found.
     with pytest.raises(NotFoundError):
         PosSupplierService().push_order_for(store=store, order=order)
@@ -460,7 +527,11 @@ def test_open_public_url_blocks_internal_initial_and_redirect(monkeypatch):
     handler = security._PublicOnlyRedirect()
     with pytest.raises(ValidationError):
         handler.redirect_request(
-            urllib.request.Request("https://ok.example/a"), None, 302, "Found", {},
+            urllib.request.Request("https://ok.example/a"),
+            None,
+            302,
+            "Found",
+            {},
             "http://169.254.169.254/latest/meta-data/",
         )
 

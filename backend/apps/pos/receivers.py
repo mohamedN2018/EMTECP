@@ -21,9 +21,11 @@ from apps.pos.models import PosConnection, PosSupplierConnection
 def on_stock_committed(sender, store, variant, warehouse, quantity, reference="", **kwargs) -> None:
     if str(reference or "").startswith("pos-sale:"):
         return  # originated from the cashier; don't echo it back
-    connection = PosConnection.all_objects.filter(
-        store=store, is_active=True, is_deleted=False
-    ).exclude(webhook_url="").first()
+    connection = (
+        PosConnection.all_objects.filter(store=store, is_active=True, is_deleted=False)
+        .exclude(webhook_url="")
+        .first()
+    )
     if connection is None:
         return
     from apps.pos.tasks import push_stock_update

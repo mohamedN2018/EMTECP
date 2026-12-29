@@ -49,9 +49,7 @@ def test_quote_empty_cart_is_zero(store_client, make_store, make_user):
     assert q["total"] == "0.00"
 
 
-def test_fulfillment_tracking_flow(
-    store_client, make_store, make_user, make_variant, seed_stock
-):
+def test_fulfillment_tracking_flow(store_client, make_store, make_user, make_variant, seed_stock):
     """Buyer places + pays; seller advances processing → shipped → delivered with a
     tracking number, and every step is recorded on the order's timeline."""
     owner = make_user()

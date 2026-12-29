@@ -274,7 +274,11 @@ class PlatformRequestActionView(BaseAPIView):
     action = "approve"
 
     def _get(self, request_id) -> LimitRequest:
-        req = LimitRequest.objects.filter(id=request_id).select_related("store", "requested_by").first()
+        req = (
+            LimitRequest.objects.filter(id=request_id)
+            .select_related("store", "requested_by")
+            .first()
+        )
         if req is None:
             raise NotFoundError("Request not found.")
         return req

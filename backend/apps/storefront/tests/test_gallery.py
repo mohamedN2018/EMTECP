@@ -51,7 +51,9 @@ def test_gallery_exposed_with_alt_and_cover(active_store, make_product):
 
 def test_reorder_changes_cover(active_store, make_product):
     store, product = _make_product(active_store, make_product)
-    a = ProductImage.objects.create(store=store, product=product, image="products/a.png", position=0)
+    a = ProductImage.objects.create(
+        store=store, product=product, image="products/a.png", position=0
+    )
     ProductImage.objects.create(store=store, product=product, image="products/b.png", position=1)
     # Push A to the back — B becomes the cover.
     a.position = 5

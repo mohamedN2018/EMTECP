@@ -15,13 +15,13 @@ OWNER_ONLY = {StoreRole.OWNER}
 # owner granted them (stored on StoreMembership.permissions). Areas are coarse,
 # business-facing sections — not one per endpoint.
 PERMISSION_AREAS = (
-    "catalog",    # products, categories, brands, attributes
+    "catalog",  # products, categories, brands, attributes
     "inventory",  # stock
-    "sales",      # orders, returns, payments, reviews
+    "sales",  # orders, returns, payments, reviews
     "marketing",  # promotions, campaigns, gift cards, pricing
-    "shipping",   # shipping, procurement
-    "finance",    # payouts, finance, fraud
-    "settings",   # store settings, notifications
+    "shipping",  # shipping, procurement
+    "finance",  # payouts, finance, fraud
+    "settings",  # store settings, notifications
 )
 
 # Map each Django app to the permission area it belongs to. The write-check

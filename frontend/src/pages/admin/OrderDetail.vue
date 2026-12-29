@@ -203,7 +203,7 @@ onMounted(load);
       <div class="print-area mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-8">
         <div class="flex items-start justify-between border-b border-slate-100 pb-6">
           <div>
-            <img src="/brand/qtech-logo.png" alt="q-shop" class="h-12 w-auto" />
+            <img src="/brand/logo.svg" alt="EMTECP" class="h-12 w-auto" />
             <p class="mt-1 text-sm text-muted">{{ tenant.active?.name }}</p>
           </div>
           <div class="text-end">

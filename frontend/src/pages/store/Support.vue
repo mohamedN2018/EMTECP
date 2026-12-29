@@ -25,7 +25,7 @@ const ui = useUiStore();
 
 // No backend ticketing endpoint exists, so the contact form composes an email
 // via the user's mail client and we surface direct channels instead.
-const SUPPORT_EMAIL = 'support@q-shop.example';
+const SUPPORT_EMAIL = 'support@emtecp.com';
 const SUPPORT_PHONE = '+20 100 000 0000';
 const SUPPORT_WHATSAPP = '201000000000';
 

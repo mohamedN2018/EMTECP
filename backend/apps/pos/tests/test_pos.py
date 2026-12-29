@@ -28,9 +28,7 @@ def _link(store_client, store, owner, **body):
 
 
 def _on_hand(store, variant):
-    return sum(
-        i.quantity for i in StockItem.all_objects.filter(store=store, variant=variant)
-    )
+    return sum(i.quantity for i in StockItem.all_objects.filter(store=store, variant=variant))
 
 
 # --- Management ------------------------------------------------------------
@@ -165,9 +163,7 @@ def test_online_sale_pushes_to_webhook(
     )
 
     calls = []
-    monkeypatch.setattr(
-        "apps.pos.tasks.push_stock_update.delay", lambda *a, **k: calls.append(a)
-    )
+    monkeypatch.setattr("apps.pos.tasks.push_stock_update.delay", lambda *a, **k: calls.append(a))
     warehouse = InventoryService.default_warehouse(store=store)
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -190,9 +186,7 @@ def test_cashier_sale_does_not_echo_to_webhook(
     )
 
     calls = []
-    monkeypatch.setattr(
-        "apps.pos.tasks.push_stock_update.delay", lambda *a, **k: calls.append(a)
-    )
+    monkeypatch.setattr("apps.pos.tasks.push_stock_update.delay", lambda *a, **k: calls.append(a))
 
     with django_capture_on_commit_callbacks(execute=True):
         APIClient().post(
@@ -209,14 +203,22 @@ def test_cashier_reports_order_status_two_way(store_client, make_store):
     store, owner = make_store()
     key = _link(store_client, store, owner)
     order = Order.objects.create(
-        store=store, user=owner, number="ORD-STATUS-1", status=OrderStatus.CONFIRMED,
-        total="100.00", tax_total="0.00", discount_total="0.00", shipping_address={},
+        store=store,
+        user=owner,
+        number="ORD-STATUS-1",
+        status=OrderStatus.CONFIRMED,
+        total="100.00",
+        tax_total="0.00",
+        discount_total="0.00",
+        shipping_address={},
     )
 
     # "preparing" -> processing
     r1 = APIClient().post(
-        ORDER_STATUS_URL, {"external_id": "ORD-STATUS-1", "status": "preparing"},
-        format="json", HTTP_X_POS_KEY=key,
+        ORDER_STATUS_URL,
+        {"external_id": "ORD-STATUS-1", "status": "preparing"},
+        format="json",
+        HTTP_X_POS_KEY=key,
     )
     assert r1.status_code == 200
     order.refresh_from_db()
@@ -224,16 +226,20 @@ def test_cashier_reports_order_status_two_way(store_client, make_store):
 
     # "delivered" -> delivered (forward jump is allowed for a POS-driven update)
     APIClient().post(
-        ORDER_STATUS_URL, {"external_id": "ORD-STATUS-1", "status": "delivered"},
-        format="json", HTTP_X_POS_KEY=key,
+        ORDER_STATUS_URL,
+        {"external_id": "ORD-STATUS-1", "status": "delivered"},
+        format="json",
+        HTTP_X_POS_KEY=key,
     )
     order.refresh_from_db()
     assert order.status == OrderStatus.DELIVERED
 
     # Terminal state is final: a late update is ignored.
     APIClient().post(
-        ORDER_STATUS_URL, {"external_id": "ORD-STATUS-1", "status": "processing"},
-        format="json", HTTP_X_POS_KEY=key,
+        ORDER_STATUS_URL,
+        {"external_id": "ORD-STATUS-1", "status": "processing"},
+        format="json",
+        HTTP_X_POS_KEY=key,
     )
     order.refresh_from_db()
     assert order.status == OrderStatus.DELIVERED
@@ -260,13 +266,17 @@ def test_order_status_unknown_order_and_bad_key(store_client, make_store):
     key = _link(store_client, store, owner)
     # Unknown reference -> 404.
     r404 = APIClient().post(
-        ORDER_STATUS_URL, {"external_id": "NOPE", "status": "delivered"},
-        format="json", HTTP_X_POS_KEY=key,
+        ORDER_STATUS_URL,
+        {"external_id": "NOPE", "status": "delivered"},
+        format="json",
+        HTTP_X_POS_KEY=key,
     )
     assert r404.status_code == 404
     # Bad key -> 401.
     r401 = APIClient().post(
-        ORDER_STATUS_URL, {"external_id": "NOPE", "status": "delivered"},
-        format="json", HTTP_X_POS_KEY="pos_wrong",
+        ORDER_STATUS_URL,
+        {"external_id": "NOPE", "status": "delivered"},
+        format="json",
+        HTTP_X_POS_KEY="pos_wrong",
     )
     assert r401.status_code == 401

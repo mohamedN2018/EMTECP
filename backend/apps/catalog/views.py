@@ -201,13 +201,16 @@ class ProductImageView(StoreContextMixin, BaseAPIView):
         file = request.FILES.get("image")
         if file is None:
             raise ValidationError(
-                "No image file provided.", code="no_image", errors={"image": ["An image is required."]}
+                "No image file provided.",
+                code="no_image",
+                errors={"image": ["An image is required."]},
             )
         validate_image_upload(file)
         product.image = file
         product.save(update_fields=["image", "updated_at"])
-        return APIResponse.success(ProductSerializer(product, context={"request": request}).data,
-                                   message="Image uploaded.")
+        return APIResponse.success(
+            ProductSerializer(product, context={"request": request}).data, message="Image uploaded."
+        )
 
     def delete(self, request, product_id):
         self.require_write()
@@ -236,9 +239,7 @@ class ProductGalleryView(StoreContextMixin, BaseAPIView):
 
     def get(self, request, product_id):
         product = self._product(product_id)
-        return APIResponse.success(
-            ProductImageSerializer(product.images.all(), many=True).data
-        )
+        return APIResponse.success(ProductImageSerializer(product.images.all(), many=True).data)
 
     def post(self, request, product_id):
         from apps.core.exceptions import ValidationError
@@ -250,12 +251,16 @@ class ProductGalleryView(StoreContextMixin, BaseAPIView):
             raise ValidationError(
                 f"A product can have at most {MAX_GALLERY_IMAGES} images.",
                 code="gallery_full",
-                errors={"image": [f"Remove an image before adding more (max {MAX_GALLERY_IMAGES})."]},
+                errors={
+                    "image": [f"Remove an image before adding more (max {MAX_GALLERY_IMAGES})."]
+                },
             )
         file = request.FILES.get("image")
         if file is None:
             raise ValidationError(
-                "No image file provided.", code="no_image", errors={"image": ["An image is required."]}
+                "No image file provided.",
+                code="no_image",
+                errors={"image": ["An image is required."]},
             )
         validate_image_upload(file)
         next_pos = (product.images.aggregate(m=Max("position"))["m"] or 0) + 1
@@ -311,10 +316,7 @@ class ProductGalleryReorderView(StoreContextMixin, BaseAPIView):
                 code="invalid_order",
                 errors={"order": ["A non-empty list of image ids is required."]},
             )
-        images = {
-            str(img.id): img
-            for img in ProductImage.objects.filter(product_id=product_id)
-        }
+        images = {str(img.id): img for img in ProductImage.objects.filter(product_id=product_id)}
         for position, image_id in enumerate(order):
             image = images.get(str(image_id))
             if image is not None and image.position != position:

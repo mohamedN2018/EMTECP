@@ -15,13 +15,14 @@ const ui = useUiStore();
 // Fonts bundled locally (Arabic-first + Latin).
 const FONTS = ['Cairo', 'Tajawal', 'Almarai', 'Roboto', 'Open Sans'];
 const DEFAULT = {
-  preset: 'sunset', primary: '#F28B00', secondary: '#F92400',
-  background: '#F7F4EF', font: 'Cairo', heading_font: 'Cairo'
+  preset: 'emtecp', primary: '#E60000', secondary: '#B80000',
+  background: '#F6F6F6', font: 'Cairo', heading_font: 'Cairo'
 };
 
 // Curated, hand-balanced ready-made themes — each pairs a primary with a
 // harmonious secondary, a matching soft background, and a fitting type pairing.
 const PRESETS = [
+  { key: 'emtecp', primary: '#E60000', secondary: '#B80000', background: '#F6F6F6', font: 'Cairo', heading_font: 'Cairo' },
   { key: 'sunset', primary: '#F28B00', secondary: '#F92400', background: '#F7F4EF', font: 'Cairo', heading_font: 'Cairo' },
   { key: 'ocean', primary: '#0EA5E9', secondary: '#2563EB', background: '#EFF6FC', font: 'Cairo', heading_font: 'Tajawal' },
   { key: 'forest', primary: '#16A34A', secondary: '#0D9488', background: '#F0F7F2', font: 'Cairo', heading_font: 'Cairo' },

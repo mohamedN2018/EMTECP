@@ -6,7 +6,6 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.catalog.models import Product
 from apps.catalog.services import CatalogService
 from apps.stores.models import StoreMembership, StoreRole
 from apps.stores.services import StoreService

@@ -66,7 +66,17 @@ class ShippingService(BaseService):
                 code="delivery_unavailable",
             )
 
-    def compute(self, *, store, method_id, country=None, subtotal: Decimal = Decimal("0"), weight=0, lat=None, lng=None):
+    def compute(
+        self,
+        *,
+        store,
+        method_id,
+        country=None,
+        subtotal: Decimal = Decimal("0"),
+        weight=0,
+        lat=None,
+        lng=None,
+    ):
         method = (
             ShippingMethod.objects.filter(id=method_id, is_active=True)
             .select_related("zone")

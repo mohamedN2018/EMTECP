@@ -69,9 +69,7 @@ class CreatePriceRuleSerializer(serializers.Serializer):
     variant_id = serializers.UUIDField()
     customer_group_id = serializers.UUIDField(required=False, allow_null=True)
     min_quantity = serializers.IntegerField(min_value=1, default=1)
-    rule_type = serializers.ChoiceField(
-        choices=PriceRuleType.choices, default=PriceRuleType.FIXED
-    )
+    rule_type = serializers.ChoiceField(choices=PriceRuleType.choices, default=PriceRuleType.FIXED)
     value = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=_ZERO)
     is_active = serializers.BooleanField(default=True)
 

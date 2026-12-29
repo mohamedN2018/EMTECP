@@ -25,9 +25,11 @@ def _png(name="p.png") -> SimpleUploadedFile:
 
 
 def _product(store_client, store, owner) -> str:
-    return store_client(owner, store).post(
-        PRODUCT_LIST, {"name": "Widget"}, format="json"
-    ).json()["data"]["id"]
+    return (
+        store_client(owner, store)
+        .post(PRODUCT_LIST, {"name": "Widget"}, format="json")
+        .json()["data"]["id"]
+    )
 
 
 def _gallery_url(product_id):
@@ -94,9 +96,9 @@ def test_patch_alt_text(store_client, make_store):
     store, owner = make_store()
     client = store_client(owner, store)
     product_id = _product(store_client, store, owner)
-    img_id = client.post(
-        _gallery_url(product_id), {"image": _png()}, format="multipart"
-    ).json()["data"]["id"]
+    img_id = client.post(_gallery_url(product_id), {"image": _png()}, format="multipart").json()[
+        "data"
+    ]["id"]
     url = reverse(
         "v1:catalog:product-gallery-item", kwargs={"product_id": product_id, "image_id": img_id}
     )
@@ -111,12 +113,14 @@ def test_delete_gallery_image(store_client, make_store):
     store, owner = make_store()
     client = store_client(owner, store)
     product_id = _product(store_client, store, owner)
-    img_id = client.post(
-        _gallery_url(product_id), {"image": _png()}, format="multipart"
-    ).json()["data"]["id"]
+    img_id = client.post(_gallery_url(product_id), {"image": _png()}, format="multipart").json()[
+        "data"
+    ]["id"]
 
     resp = client.delete(
-        reverse("v1:catalog:product-gallery-item", kwargs={"product_id": product_id, "image_id": img_id})
+        reverse(
+            "v1:catalog:product-gallery-item", kwargs={"product_id": product_id, "image_id": img_id}
+        )
     )
     assert resp.status_code == 200
     assert client.get(_gallery_url(product_id)).json()["data"] == []
@@ -129,7 +133,9 @@ def test_gallery_limit_enforced(store_client, make_store):
     product = Product.objects.get(id=product_id)
     # Fill to the cap directly, then the API must refuse one more.
     for i in range(10):
-        ProductImage.objects.create(store=store, product=product, position=i, image=f"products/x{i}.png")
+        ProductImage.objects.create(
+            store=store, product=product, position=i, image=f"products/x{i}.png"
+        )
 
     resp = client.post(_gallery_url(product_id), {"image": _png()}, format="multipart")
     assert resp.status_code == 400

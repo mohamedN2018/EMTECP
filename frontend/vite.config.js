@@ -4,6 +4,9 @@ import vue from '@vitejs/plugin-vue';
 
 // Single-domain deployment: nginx serves the SPA and proxies /api etc. to the
 // backend. For `npm run dev`, proxy the same paths to a backend on :8000.
+// Local backend for the dev proxy; override with BACKEND_URL when :8000 is taken.
+const BACKEND = process.env.BACKEND_URL || 'http://localhost:8000';
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -15,10 +18,10 @@ export default defineConfig({
     port: 3000,
     host: true,
     proxy: {
-      '/api': { target: 'http://localhost:8000', changeOrigin: true },
-      '/django-admin': { target: 'http://localhost:8000', changeOrigin: true },
-      '/media': { target: 'http://localhost:8000', changeOrigin: true },
-      '/static': { target: 'http://localhost:8000', changeOrigin: true }
+      '/api': { target: BACKEND, changeOrigin: true },
+      '/django-admin': { target: BACKEND, changeOrigin: true },
+      '/media': { target: BACKEND, changeOrigin: true },
+      '/static': { target: BACKEND, changeOrigin: true }
     }
   },
   build: {

@@ -95,6 +95,6 @@ def push_order_to_cashier(self, order_id: str) -> str:
             raise self.retry(exc=exc)
         except self.MaxRetriesExceededError:
             return "failed"
-    except (PosAuthError, Exception) as exc:  # noqa: BLE001 — best-effort, don't retry auth/data errors
+    except (PosAuthError, Exception) as exc:
         logger.warning("POS order push failed for %s: %s", order_id, exc)
         return "failed"

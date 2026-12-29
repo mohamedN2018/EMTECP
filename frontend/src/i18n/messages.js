@@ -38,7 +38,7 @@ export default {
     },
     prefs: { title: 'التفضيلات', subtitle: 'اختر لغة الواجهة ومظهرها.', language: 'اللغة' },
     authPanel: {
-      title: 'تسوّق أذكى مع q-shop.',
+      title: 'تسوّق أذكى مع إم تيك بي.',
       subtitle: 'كل ما تحتاجه للتسوّق من متاجر مستقلة موثوقة — منتجات متنوّعة، دفع آمن، وتوصيل سريع.',
       trustedTitle: 'تسوّق من متاجر موثوقة', trustedText: 'آلاف المنتجات في مكان واحد.',
       dealsTitle: 'عروض وخصومات', dealsText: 'أفضل الأسعار من بائعين مستقلين.',
@@ -46,7 +46,7 @@ export default {
       backToStore: 'العودة للمتجر'
     },
     home: {
-      heroBadge: 'أهلاً بك في q-shop', heroTitle: 'كل ما تحب، من', heroHighlight: 'متاجر مستقلة',
+      heroBadge: 'أهلاً بك في إم تيك بي', heroTitle: 'كل ما تحب، من', heroHighlight: 'متاجر مستقلة',
       heroSubtitle: 'تسوّق آلاف المنتجات في الإلكترونيات والأزياء والمنزل وأكثر — سلة واحدة، دفع آمن، وتوصيل سريع من بائعين موثوقين.',
       shopNow: 'تسوّق الآن', becomeSeller: 'كن بائعًا', stores: 'متجر', categories: 'قسم', support: 'دعم',
       shopByCategory: 'تسوّق حسب القسم', featuredStores: 'متاجر مميزة', viewAll: 'عرض الكل',
@@ -55,7 +55,7 @@ export default {
       viewAllProducts: 'عرض كل المنتجات', testimonials: 'ماذا يقول عملاؤنا', items: 'منتج',
       categoriesSubtitle: 'تصفّح حسب اهتمامك من مجموعة أقسامنا المتنوّعة.',
       promo: { dealsKicker: 'اليوم فقط', dealsTitle: 'عروض اليوم', storesKicker: 'اكتشف بائعين مستقلين', storesTitle: 'أفضل المتاجر' },
-      sellerCtaTitle: 'ابدأ البيع على q-shop اليوم', sellerCtaText: 'افتح متجرك، وصل لآلاف المتسوّقين، ونمِّ عملك.',
+      sellerCtaTitle: 'ابدأ البيع على إم تيك بي اليوم', sellerCtaText: 'افتح متجرك، وصل لآلاف المتسوّقين، ونمِّ عملك.',
       independentStore: 'متجر مستقل', verifiedBuyer: 'مشترٍ موثّق',
       testimonialsSubtitle: 'آراء حقيقية من عملاء اشتروا من متاجرنا المستقلة.',
       svc: {
@@ -69,7 +69,7 @@ export default {
     about: {
       badge: 'من نحن',
       title: 'سوقٌ يجمع أفضل المتاجر المستقلة',
-      intro: 'q-shop منصّة تجمع بائعين مستقلين موثوقين في مكان واحد — منتجات مختارة بعناية، دفع آمن، وتجربة تسوّق سلسة من متجرك المفضّل لباب بيتك.',
+      intro: 'إم تيك بي منصّة تجمع بائعين مستقلين موثوقين في مكان واحد — منتجات مختارة بعناية، دفع آمن، وتجربة تسوّق سلسة من متجرك المفضّل لباب بيتك.',
       productsWord: 'منتج',
       values: {
         curated: { title: 'بائعون موثوقون', text: 'كل متجر متعاقد ومُراجَع لضمان الجودة والأصالة.' },
@@ -207,7 +207,7 @@ export default {
       trackingAdded: 'تمت إضافة معلومات التتبّع.', markShipped: 'تحديد كمشحون', qty: 'الكمية', unitPrice: 'سعر الوحدة', posSynced: 'تم إرسال الطلب لنظام الكاشير', posSend: 'إرسال للكاشير', posResend: 'إعادة الإرسال للكاشير', posSent: 'تم إرسال الطلب للكاشير.', posNotConfirmed: 'لم يؤكّد الكاشير استلام الطلب. من فضلك حاول مرة أخرى.', posSyncedShort: 'مُرسل للكاشير',
       lineTotal: 'الإجمالي', payment: 'الدفع', paymentStatus: 'حالة الدفع', noItems: 'لا توجد عناصر',
       invoice: 'فاتورة', shipTo: 'الشحن إلى', standard: 'قياسي', trackingLabel: 'التتبّع', item: 'الصنف', unit: 'الوحدة',
-      thankYou: 'شكرًا لتسوّقك من {store} على q-shop.', setTracking: 'تعيين رقم التتبّع', printInvoice: 'طباعة الفاتورة',
+      thankYou: 'شكرًا لتسوّقك من {store} على إم تيك بي.', setTracking: 'تعيين رقم التتبّع', printInvoice: 'طباعة الفاتورة',
       back: 'رجوع', wasStatus: 'تم {status} هذا الطلب.', placed: 'تم الطلب', confirmedStep: 'تم التأكيد', fulfilled: 'تم التنفيذ', save: 'حفظ'
     },
     categoriesPage: {
@@ -344,11 +344,11 @@ export default {
       ]
     },
     footer: {
-      about: 'q-shop — سوقك متعدد البائعين للإلكترونيات والأزياء والمنزل وأكثر، منتقاة من متاجر مستقلة موثوقة.',
+      about: 'إم تيك بي — سوقك متعدد البائعين للإلكترونيات والأزياء والمنزل وأكثر، منتقاة من متاجر مستقلة موثوقة.',
       account: 'الحساب', myAccount: 'حسابي', orderHistory: 'سجل الطلبات', quickLinks: 'روابط سريعة',
-      sellOn: 'بِع على q-shop', openStore: 'افتح متجرًا', newsletter: 'النشرة البريدية',
+      sellOn: 'بِع على إم تيك بي', openStore: 'افتح متجرًا', newsletter: 'النشرة البريدية',
       newsletterMsg: 'اشترك للحصول على العروض والوصول الجديد.', yourEmail: 'بريدك الإلكتروني',
-      rights: '© 2026 q-shop. جميع الحقوق محفوظة.', builtOn: 'مبني على منصة متعددة المستأجرين للمؤسسات.'
+      rights: '© 2026 إم تيك بي (EMTECP). جميع الحقوق محفوظة.', builtOn: 'مبني على منصة متعددة المستأجرين للمؤسسات.'
     },
     status: {
       pending: 'قيد الانتظار', confirmed: 'مؤكد', cancelled: 'ملغي', canceled: 'ملغي', completed: 'مكتمل',
@@ -357,7 +357,7 @@ export default {
       draft: 'مسودة', published: 'منشور', archived: 'مؤرشف', requested: 'مطلوب', suspended: 'موقوف'
     },
     orderTrack: { current: 'الحالية', trackingNo: 'رقم التتبّع', carrier: 'شركة الشحن', updateTitle: 'تحديث حالة الطلب والشحن', moveTo: 'تحديث إلى: {label}', trackingPlaceholder: 'رقم التتبّع من شركة الشحن', carrierPlaceholder: 'مثال: بوسطة، أرامكس', statusUpdated: 'تم تحديث حالة الطلب.', trackTitle: 'تتبّع الشحنة', delivered: 'تم تسليم طلبك بنجاح 🎉' },
-    appearance: { title: 'مظهر المنصة', subtitle: 'خصّص ألوان وخط المنصة بالكامل — يظهر لكل المستخدمين.', nav: 'المظهر والهوية', presets: 'ثيمات جاهزة', custom: 'تخصيص كامل', primary: 'اللون الأساسي', secondary: 'اللون الثانوي', background: 'لون الخلفية', font: 'الخط', save: 'حفظ وتطبيق', reset: 'استرجاع الافتراضي', liveHint: 'التغييرات بتظهر مباشرة في المعاينة؛ اضغط حفظ لتطبيقها للجميع.', saved: 'تم حفظ مظهر المنصة.', previewTitle: 'معاينة حية', sampleProduct: 'منتج تجريبي', tagPrimary: 'مميّز', tagSale: 'خصم', theme_sunset: 'غروب (الافتراضي)', theme_ocean: 'محيط', theme_forest: 'غابة', theme_grape: 'عنبي', theme_rose: 'وردي', theme_charcoal: 'فحمي', theme_royal: 'ملكي', theme_mint: 'نعناعي', theme_sand: 'رملي', presetsHint: 'اختر ثيمًا جاهزًا متناسقًا بضغطة واحدة، أو خصّص بالكامل بالأسفل.', customHint: 'اختر ألوانك وخطوطك؛ باقي درجات كل لون بتتولّد تلقائيًا بتناسق.', headingFont: 'خط العناوين', bodyFont: 'خط النص', fontSampleHeading: 'عنوان تجريبي', fontSampleBody: 'نموذج نص عادي للمعاينة.', previewLight: 'الوضع النهاري', previewDark: 'الوضع الليلي', tagSuccess: 'مكتمل', tagPending: 'قيد الانتظار', tagDanger: 'ملغي' },
+    appearance: { title: 'مظهر المنصة', subtitle: 'خصّص ألوان وخط المنصة بالكامل — يظهر لكل المستخدمين.', nav: 'المظهر والهوية', presets: 'ثيمات جاهزة', custom: 'تخصيص كامل', primary: 'اللون الأساسي', secondary: 'اللون الثانوي', background: 'لون الخلفية', font: 'الخط', save: 'حفظ وتطبيق', reset: 'استرجاع الافتراضي', liveHint: 'التغييرات بتظهر مباشرة في المعاينة؛ اضغط حفظ لتطبيقها للجميع.', saved: 'تم حفظ مظهر المنصة.', previewTitle: 'معاينة حية', sampleProduct: 'منتج تجريبي', tagPrimary: 'مميّز', tagSale: 'خصم', theme_emtecp: 'إم تيك بي (الافتراضي)', theme_sunset: 'غروب', theme_ocean: 'محيط', theme_forest: 'غابة', theme_grape: 'عنبي', theme_rose: 'وردي', theme_charcoal: 'فحمي', theme_royal: 'ملكي', theme_mint: 'نعناعي', theme_sand: 'رملي', presetsHint: 'اختر ثيمًا جاهزًا متناسقًا بضغطة واحدة، أو خصّص بالكامل بالأسفل.', customHint: 'اختر ألوانك وخطوطك؛ باقي درجات كل لون بتتولّد تلقائيًا بتناسق.', headingFont: 'خط العناوين', bodyFont: 'خط النص', fontSampleHeading: 'عنوان تجريبي', fontSampleBody: 'نموذج نص عادي للمعاينة.', previewLight: 'الوضع النهاري', previewDark: 'الوضع الليلي', tagSuccess: 'مكتمل', tagPending: 'قيد الانتظار', tagDanger: 'ملغي' },
     platformSettings: {
       nav: 'إعدادات المنصة', title: 'إعدادات المنصة', subtitle: 'تحكّم كامل في بيانات المنصة الأساسية — تظهر لكل المستخدمين.',
       identity: 'هوية المنصة', platformName: 'اسم المنصة', platformNameHint: 'يظهر في عنوان الصفحة وأنحاء الموقع.',
@@ -465,7 +465,7 @@ export default {
     },
     prefs: { title: 'Preferences', subtitle: 'Choose your interface language and appearance.', language: 'Language' },
     authPanel: {
-      title: 'Shop smarter with q-shop.',
+      title: 'Shop smarter with EMTECP.',
       subtitle: 'Everything you need to shop from trusted independent stores — diverse products, secure payment, and fast delivery.',
       trustedTitle: 'Shop from trusted stores', trustedText: 'Thousands of products in one place.',
       dealsTitle: 'Deals & discounts', dealsText: 'Best prices from independent sellers.',
@@ -473,7 +473,7 @@ export default {
       backToStore: 'Back to store'
     },
     home: {
-      heroBadge: 'Welcome to q-shop', heroTitle: 'Everything you love, from', heroHighlight: 'independent stores',
+      heroBadge: 'Welcome to EMTECP', heroTitle: 'Everything you love, from', heroHighlight: 'independent stores',
       heroSubtitle: 'Shop thousands of products across electronics, fashion, home and more — one cart, secure checkout, and fast delivery from verified sellers.',
       shopNow: 'Shop now', becomeSeller: 'Become a seller', stores: 'Stores', categories: 'Categories', support: 'Support',
       shopByCategory: 'Shop by Category', featuredStores: 'Featured Stores', viewAll: 'View all',
@@ -482,7 +482,7 @@ export default {
       viewAllProducts: 'View all products', testimonials: 'What our customers say', items: 'items',
       categoriesSubtitle: 'Browse by what you love across our diverse departments.',
       promo: { dealsKicker: 'Today only', dealsTitle: 'Deals of the day', storesKicker: 'Discover independent sellers', storesTitle: 'Top stores' },
-      sellerCtaTitle: 'Start selling on q-shop today', sellerCtaText: 'Open your store, reach thousands of shoppers, and grow your business.',
+      sellerCtaTitle: 'Start selling on EMTECP today', sellerCtaText: 'Open your store, reach thousands of shoppers, and grow your business.',
       independentStore: 'Independent store', verifiedBuyer: 'Verified buyer',
       testimonialsSubtitle: 'Real reviews from customers who shopped our independent stores.',
       svc: {
@@ -496,7 +496,7 @@ export default {
     about: {
       badge: 'Who we are',
       title: 'A marketplace of the best independent stores',
-      intro: 'q-shop brings trusted independent sellers together in one place — carefully curated products, secure checkout, and a seamless shopping experience from your favourite store to your door.',
+      intro: 'EMTECP brings trusted independent sellers together in one place — carefully curated products, secure checkout, and a seamless shopping experience from your favourite store to your door.',
       productsWord: 'Products',
       values: {
         curated: { title: 'Trusted sellers', text: 'Every store is vetted and contracted for quality and authenticity.' },
@@ -634,7 +634,7 @@ export default {
       trackingAdded: 'Tracking info added.', markShipped: 'Mark shipped', qty: 'Qty', unitPrice: 'Unit price', posSynced: 'Order sent to the cashier system', posSend: 'Send to cashier', posResend: 'Re-send to cashier', posSent: 'Order sent to the cashier.', posNotConfirmed: 'The cashier did not confirm the order. Please try again.', posSyncedShort: 'Synced to cashier',
       lineTotal: 'Total', payment: 'Payment', paymentStatus: 'Payment status', noItems: 'No items',
       invoice: 'INVOICE', shipTo: 'Ship to', standard: 'Standard', trackingLabel: 'Tracking', item: 'Item', unit: 'Unit',
-      thankYou: 'Thank you for shopping with {store} on q-shop.', setTracking: 'Set tracking number', printInvoice: 'Print invoice',
+      thankYou: 'Thank you for shopping with {store} on EMTECP.', setTracking: 'Set tracking number', printInvoice: 'Print invoice',
       back: 'Back', wasStatus: 'This order was {status}.', placed: 'Placed', confirmedStep: 'Confirmed', fulfilled: 'Fulfilled', save: 'Save'
     },
     categoriesPage: {
@@ -771,11 +771,11 @@ export default {
       ]
     },
     footer: {
-      about: 'q-shop — your multi-vendor marketplace for electronics, fashion, home and more, curated from verified independent stores.',
+      about: 'EMTECP — your multi-vendor marketplace for electronics, fashion, home and more, curated from verified independent stores.',
       account: 'Account', myAccount: 'My Account', orderHistory: 'Order History', quickLinks: 'Quick Links',
-      sellOn: 'Sell on q-shop', openStore: 'Open a Store', newsletter: 'Newsletter',
+      sellOn: 'Sell on EMTECP', openStore: 'Open a Store', newsletter: 'Newsletter',
       newsletterMsg: 'Subscribe for deals and new arrivals.', yourEmail: 'Your email',
-      rights: '© 2026 q-shop. All rights reserved.', builtOn: 'Built on an enterprise multi-tenant platform.'
+      rights: '© 2026 EMTECP. All rights reserved.', builtOn: 'Built on an enterprise multi-tenant platform.'
     },
     status: {
       pending: 'Pending', confirmed: 'Confirmed', cancelled: 'Cancelled', canceled: 'Cancelled', completed: 'Completed',
@@ -784,7 +784,7 @@ export default {
       draft: 'Draft', published: 'Published', archived: 'Archived', requested: 'Requested', suspended: 'Suspended'
     },
     orderTrack: { current: 'Current', trackingNo: 'Tracking number', carrier: 'Carrier', updateTitle: 'Update order status & shipping', moveTo: 'Mark as {label}', trackingPlaceholder: 'Carrier tracking number', carrierPlaceholder: 'e.g. Bosta, Aramex', statusUpdated: 'Order status updated.', trackTitle: 'Track shipment', delivered: 'Your order was delivered 🎉' },
-    appearance: { title: 'Platform appearance', subtitle: 'Fully customize the marketplace colors and font — applied to everyone.', nav: 'Appearance', presets: 'Ready-made themes', custom: 'Full customization', primary: 'Primary color', secondary: 'Secondary color', background: 'Background color', font: 'Font', save: 'Save & apply', reset: 'Reset to default', liveHint: 'Changes preview live; press Save to apply for everyone.', saved: 'Platform appearance saved.', previewTitle: 'Live preview', sampleProduct: 'Sample product', tagPrimary: 'Featured', tagSale: 'Sale', theme_sunset: 'Sunset (default)', theme_ocean: 'Ocean', theme_forest: 'Forest', theme_grape: 'Grape', theme_rose: 'Rose', theme_charcoal: 'Charcoal', theme_royal: 'Royal', theme_mint: 'Mint', theme_sand: 'Sand', presetsHint: 'Pick a balanced ready-made theme in one click, or fully customise below.', customHint: 'Choose your colours and fonts; the rest of each colour scale is generated in harmony.', headingFont: 'Heading font', bodyFont: 'Body font', fontSampleHeading: 'Sample heading', fontSampleBody: 'A normal line of body text for preview.', previewLight: 'Light mode', previewDark: 'Dark mode', tagSuccess: 'Completed', tagPending: 'Pending', tagDanger: 'Cancelled' },
+    appearance: { title: 'Platform appearance', subtitle: 'Fully customize the marketplace colors and font — applied to everyone.', nav: 'Appearance', presets: 'Ready-made themes', custom: 'Full customization', primary: 'Primary color', secondary: 'Secondary color', background: 'Background color', font: 'Font', save: 'Save & apply', reset: 'Reset to default', liveHint: 'Changes preview live; press Save to apply for everyone.', saved: 'Platform appearance saved.', previewTitle: 'Live preview', sampleProduct: 'Sample product', tagPrimary: 'Featured', tagSale: 'Sale', theme_emtecp: 'EMTECP (default)', theme_sunset: 'Sunset', theme_ocean: 'Ocean', theme_forest: 'Forest', theme_grape: 'Grape', theme_rose: 'Rose', theme_charcoal: 'Charcoal', theme_royal: 'Royal', theme_mint: 'Mint', theme_sand: 'Sand', presetsHint: 'Pick a balanced ready-made theme in one click, or fully customise below.', customHint: 'Choose your colours and fonts; the rest of each colour scale is generated in harmony.', headingFont: 'Heading font', bodyFont: 'Body font', fontSampleHeading: 'Sample heading', fontSampleBody: 'A normal line of body text for preview.', previewLight: 'Light mode', previewDark: 'Dark mode', tagSuccess: 'Completed', tagPending: 'Pending', tagDanger: 'Cancelled' },
     platformSettings: {
       nav: 'Platform settings', title: 'Platform settings', subtitle: 'Full control over the core platform info — shown to everyone.',
       identity: 'Platform identity', platformName: 'Platform name', platformNameHint: 'Shown in the page title and around the site.',

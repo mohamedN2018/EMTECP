@@ -2,31 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Brand theme defaults (the q-shop palette). The platform admin can override any
+/* Brand theme defaults (the EMTECP palette). The platform admin can override any
    of these at runtime via the theme store, re-coloring the whole site. Values are
    space-separated RGB triplets so Tailwind's `rgb(var(--x) / <alpha>)` works. */
 :root {
-  --c-primary-50: 255 248 238;
-  --c-primary-100: 255 233 204;
-  --c-primary-200: 253 207 148;
-  --c-primary-300: 251 179 92;
-  --c-primary-400: 247 158 47;
-  --c-primary-500: 247 145 21;
-  --c-primary-600: 242 139 0;
-  --c-primary-700: 198 111 0;
-  --c-primary-800: 158 89 0;
-  --c-primary-900: 122 69 0;
-  --c-secondary-50: 255 241 238;
-  --c-secondary-100: 255 221 214;
-  --c-secondary-200: 255 184 168;
-  --c-secondary-300: 255 143 120;
-  --c-secondary-400: 253 90 60;
-  --c-secondary-500: 249 36 0;
-  --c-secondary-600: 224 31 0;
-  --c-secondary-700: 187 26 0;
-  --c-secondary-800: 150 23 0;
-  --c-secondary-900: 122 22 0;
-  --c-bg: 245 245 245;
+  --c-primary-50: 255 235 235;
+  --c-primary-100: 255 204 204;
+  --c-primary-200: 255 153 153;
+  --c-primary-300: 255 92 92;
+  --c-primary-400: 255 41 41;
+  --c-primary-500: 255 10 10;
+  --c-primary-600: 230 0 0;
+  --c-primary-700: 199 0 0;
+  --c-primary-800: 158 0 0;
+  --c-primary-900: 122 0 0;
+  --c-secondary-50: 255 235 235;
+  --c-secondary-100: 255 204 204;
+  --c-secondary-200: 255 153 153;
+  --c-secondary-300: 255 92 92;
+  --c-secondary-400: 255 41 41;
+  --c-secondary-500: 255 10 10;
+  --c-secondary-600: 184 0 0;
+  --c-secondary-700: 199 0 0;
+  --c-secondary-800: 158 0 0;
+  --c-secondary-900: 122 0 0;
+  --c-bg: 246 246 246;
   --font-sans: 'Cairo';
   --font-heading: 'Cairo';
 }
@@ -75,7 +75,7 @@
 }
 
 @layer components {
-  /* Buttons — Roboto, q-shop pill styling; primary hovers to secondary red */
+  /* Buttons — Roboto, EMTECP pill styling; primary hovers to secondary red */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-full font-heading font-medium transition
            focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:opacity-60 disabled:pointer-events-none
@@ -141,12 +141,12 @@
     @apply font-heading text-2xl font-bold text-ink dark:text-slate-100;
   }
 
-  /* q-shop circular corner badges on product media */
+  /* EMTECP circular corner badges on product media */
   .corner-badge {
     @apply absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full text-xs font-semibold uppercase text-white shadow;
   }
 
-  /* q-shop inner-page header: fixed image + dark overlay + breadcrumb */
+  /* EMTECP inner-page header: fixed image + dark overlay + breadcrumb */
   .page-hero {
     @apply relative bg-cover bg-fixed bg-center py-16;
   }
@@ -156,7 +156,7 @@
   }
 }
 
-/* Product card hover: media zooms, action bar slides up (q-shop signature) */
+/* Product card hover: media zooms, action bar slides up (EMTECP signature) */
 .product-media img {
   transition: transform 0.5s ease;
 }
@@ -242,16 +242,16 @@
      page  <  surface-2 (sections)  <  surface (cards)  <  surface-3 (fills/hover)
    ──────────────────────────────────────────────────────────────────────── */
 .dark {
-  --d-page: #0b1220; /* app background */
-  --d-surface: #1e293b; /* cards / white surfaces */
-  --d-surface-2: #0f172a; /* subtle sections / lightbg */
-  --d-surface-3: #334155; /* slate-50/100 fills + hover */
-  --d-text: #e2e8f0; /* primary text (ink) */
-  --d-text-soft: #cbd5e1; /* secondary text (slate-600/700) */
-  --d-muted: #94a3b8; /* muted / slate-500 */
-  --d-faint: #64748b; /* faint / slate-400 */
-  --d-border: #334155; /* default borders */
-  --d-border-strong: #475569; /* stronger borders (inputs) */
+  --d-page: #131415; /* app background */
+  --d-surface: #202224; /* cards / white surfaces */
+  --d-surface-2: #191a1c; /* subtle sections / lightbg */
+  --d-surface-3: #2f3235; /* slate-50/100 fills + hover */
+  --d-text: #ededed; /* primary text (ink) */
+  --d-text-soft: #cfcfcf; /* secondary text (slate-600/700) */
+  --d-muted: #a3a3a3; /* muted / slate-500 */
+  --d-faint: #808080; /* faint / slate-400 */
+  --d-border: #35383b; /* default borders */
+  --d-border-strong: #4a4e52; /* stronger borders (inputs) */
 }
 .dark body {
   background-color: var(--d-page);
@@ -369,6 +369,8 @@
 .dark .bg-indigo-50, .dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.15); }
 .dark .text-indigo-600, .dark .text-indigo-700 { color: rgb(165 180 252); }
 
+/* Pure red is too dark for text on a dark surface; use the lighter shade. */
+.dark .text-primary-600 { color: rgb(var(--c-primary-300)); }
 /* brand tints (primary/secondary follow the runtime theme variables) */
 .dark .bg-primary-50, .dark .bg-primary-50\/40, .dark .bg-primary-50\/50, .dark .bg-primary-100 {
   background-color: rgb(var(--c-primary-500) / 0.16);

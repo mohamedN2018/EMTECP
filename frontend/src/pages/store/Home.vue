@@ -82,7 +82,7 @@ const services = [
   { icon: RotateCcw, key: 'freeReturn' }
 ];
 
-// "Why q-shop" value props for the About section.
+// "Why EMTECP" value props for the About section.
 const values = [
   { icon: StoreIcon, key: 'curated' },
   { icon: ShieldCheck, key: 'secure' },

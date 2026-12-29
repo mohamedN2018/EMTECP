@@ -172,9 +172,7 @@ def test_checkout_inside_geo_zone_succeeds(
     assert data["total"] == "120.00"
 
 
-def test_checkout_blocked_when_store_suspended(
-    store_client, make_store, make_user, make_variant
-):
+def test_checkout_blocked_when_store_suspended(store_client, make_store, make_user, make_variant):
     from apps.stores.models import StoreStatus
 
     store, _owner = make_store()

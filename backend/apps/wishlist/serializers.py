@@ -18,7 +18,15 @@ class WishlistItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WishlistItem
-        fields = ("id", "variant", "product_name", "product_image", "sku", "unit_price", "created_at")
+        fields = (
+            "id",
+            "variant",
+            "product_name",
+            "product_image",
+            "sku",
+            "unit_price",
+            "created_at",
+        )
         read_only_fields = fields
 
     def get_product_image(self, obj):

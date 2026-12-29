@@ -1,7 +1,9 @@
-# Enterprise Multi-Tenant E-Commerce Platform
+<p align="center"><img src="frontend/public/brand/logo-panel.png" alt="EMTECP" width="520"></p>
+
+# إم تيك بي (EMTECP)
 
 A production-grade, **Shopify-style multi-tenant** e-commerce platform: a Django/DRF
-JWT API hosting many isolated storefronts, plus a React admin console. Built with
+JWT API hosting many isolated storefronts, plus a Vue 3 storefront and seller console. Built with
 Django 5, DRF, Channels, Celery, PostgreSQL and Redis.
 
 ## Repository layout
@@ -13,8 +15,8 @@ backend/            Django/DRF API (the whole server)
   requirements/     base · development · production
   Dockerfile        python:3.13-slim → Gunicorn/Uvicorn
   entrypoint.sh     wait-for-db → migrate → collectstatic → run
-frontend/           React admin (Vite + react-bootstrap + ApexCharts)
-  src/              App code (api client, contexts, generic resource pages)
+frontend/           Vue 3 SPA: storefront + seller/admin consoles (Vite, Tailwind, Pinia)
+  src/              App code (pages, layouts, components, services, i18n)
   Dockerfile        node build → nginx (serves SPA + reverse-proxies the API)
   nginx.conf        single-origin proxy to the backend
 docker-compose.yml      Production / Dokploy stack
@@ -34,7 +36,7 @@ docker-compose.dev.yml  Local dev stack (hot-reload)
   permissions, tenancy).
 - **Model contract** (`apps.core.models.BaseModel`): UUID PKs, timestamps, soft-delete,
   audit stamps.
-- **Single-origin frontend:** the React SPA and the API are served behind one domain —
+- **Single-origin frontend:** the Vue SPA and the API are served behind one domain —
   nginx serves the SPA and reverse-proxies `/api`, `/django-admin`, `/static`, `/media`, `/ws`
   to the backend (no CORS).
 
@@ -53,7 +55,7 @@ On Dokploy the `dokploy-network` already exists, so skip the `network create` st
 
 Backend routes (proxied through the frontend, or reachable internally):
 `/api/v1/` · `/api/docs/` (Swagger) · `/health/` · `/django-admin/` (Django admin;
-the React seller console is at `/admin`).
+the Vue seller console is at `/admin`).
 
 ## Local development
 

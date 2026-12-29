@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-// Electro design system: primary #F28B00 (orange), secondary #F92400 (red),
-// dark #484848, light #F5F5F5. Brand colors resolve to CSS variables so the
+// EMTECP design system, taken from the logo: red (primary), grey (text) and
+// cyan (decorative accent only). Brand colors resolve to CSS variables so the
 // platform admin can re-theme the whole site at runtime (see :root in main.css).
 
 // Map every shade to its CSS variable, keeping Tailwind's alpha support.
@@ -24,11 +24,12 @@ export default {
     extend: {
       colors: {
         // Brand palette via CSS variables (see :root in main.css) so the platform
-        // admin can re-theme the whole site at runtime. Defaults = the q-shop brand.
+        // admin can re-theme the whole site at runtime. Defaults = the EMTECP brand.
         primary: shadeVar('primary'),
         secondary: shadeVar('secondary'),
-        ink: '#484848',
-        muted: '#6d6d6d',
+        ink: '#2E2E2E',
+        muted: '#686868',
+        accent: { DEFAULT: '#00FFFF', soft: '#DFFFFF', deep: '#006F7A' },
         lightbg: 'rgb(var(--c-bg) / <alpha-value>)'
       },
       fontFamily: {

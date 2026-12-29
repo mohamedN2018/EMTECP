@@ -424,9 +424,11 @@ class Command(BaseCommand):
         catalog, inventory = CatalogService(), InventoryService()
         for cat_name in category_names:
             cat_ar = CATEGORY_AR.get(cat_name, cat_name)
-            category = Category.all_objects.filter(
-                store=store, is_deleted=False
-            ).filter(Q(name_en=cat_name) | Q(name=cat_name)).first()
+            category = (
+                Category.all_objects.filter(store=store, is_deleted=False)
+                .filter(Q(name_en=cat_name) | Q(name=cat_name))
+                .first()
+            )
             if category is None:
                 category = catalog.create_category(
                     store=store, data={"name": cat_ar, "name_en": cat_name}
@@ -438,9 +440,11 @@ class Command(BaseCommand):
                 on_sale = idx % 3 == 0  # ~1/3 of products are on offer
                 name_ar = PRODUCT_AR.get(name, name)
                 desc_ar = ar_description(name_ar, cat_ar)
-                product = Product.all_objects.filter(
-                    store=store, is_deleted=False
-                ).filter(Q(name_en=name) | Q(name=name)).first()
+                product = (
+                    Product.all_objects.filter(store=store, is_deleted=False)
+                    .filter(Q(name_en=name) | Q(name=name))
+                    .first()
+                )
                 if product is None:
                     product = catalog.create_product(
                         store=store,

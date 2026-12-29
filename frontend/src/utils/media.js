@@ -30,18 +30,18 @@ const brandColor = (name, fallback) => {
 // primary colour (and adapts to dark mode). Inline SVG — same-origin, no network.
 export const productPlaceholder = (w = 400, h = 300) => {
   const dark = document.documentElement.classList.contains('dark');
-  const c = brandColor(dark ? '--c-primary-400' : '--c-primary-600', '#F28B00');
+  const c = brandColor(dark ? '--c-primary-400' : '--c-primary-600', '#E60000');
   const bg = dark ? '#131e36' : '#f6f8fb';
-  const bagFill = dark ? 'none' : brandColor('--c-primary-50', '#FFF3E4');
+  const bagFill = dark ? 'none' : brandColor('--c-primary-50', '#FFEBEB');
   const sub = dark ? '#64748b' : '#9aa7b8';
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="q-shop">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="EMTECP">` +
     `<rect width="${w}" height="${h}" fill="${bg}"/>` +
     `<g transform="translate(${w / 2} ${h * 0.43})" fill="none" stroke="${c}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">` +
     `<path d="M-52 -18 h104 a6 6 0 0 1 6 6.6 l-9 74 a14 14 0 0 1 -14 12.4 h-76 a14 14 0 0 1 -14 -12.4 l-9 -74 a6 6 0 0 1 6 -6.6 Z" fill="${bagFill}"/>` +
     `<path d="M-27 -18 v-9 a27 27 0 0 1 54 0 v9"/>` +
     `</g>` +
-    `<text x="${w / 2}" y="${h * 0.8}" text-anchor="middle" font-family="Cairo, 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="700" fill="${c}">q-shop</text>` +
+    `<text x="${w / 2}" y="${h * 0.8}" text-anchor="middle" font-family="Cairo, 'Segoe UI', Arial, sans-serif" font-size="24" font-weight="700" fill="${c}">EMTECP</text>` +
     `<text x="${w / 2}" y="${h * 0.88}" text-anchor="middle" font-family="Cairo, 'Segoe UI', Arial, sans-serif" font-size="14" fill="${sub}">لا توجد صورة</text>` +
     `</svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);

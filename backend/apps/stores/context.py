@@ -38,9 +38,7 @@ class StoreContextMixin(RequireStoreMixin):
             # Platform admins act as owner of every store.
             self.membership = _superuser_membership(self.store, user)
             return
-        membership = StoreMembershipRepository().active_membership(
-            store=self.store, user=user
-        )
+        membership = StoreMembershipRepository().active_membership(store=self.store, user=user)
         if membership is None:
             raise PermissionDeniedError("You are not a member of this store.")
         self.membership = membership

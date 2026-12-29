@@ -7,8 +7,8 @@ import { useTheme, brand } from '@/theme';
 const { locale, setLocale } = useI18n();
 const { theme, toggleTheme } = useTheme();
 
-const platformName = computed(() => brand.value?.platform_name || 'q-shop');
-const logo = computed(() => (theme.value === 'dark' ? '/brand/dark-logo.png' : '/brand/dark-logo.png'));
+const platformName = computed(() => brand.value?.platform_name || 'EMTECP');
+const logo = computed(() => '/brand/logo-dark.svg');
 
 const perks = [
   { icon: Store, key: 'trusted' },
@@ -80,8 +80,8 @@ const toggleLang = () => setLocale(locale.value === 'ar' ? 'en' : 'ar');
         <div class="auth-enter w-full max-w-md">
           <!-- Mobile logo (brand panel is desktop-only) -->
           <RouterLink :to="{ name: 'home' }" class="mb-6 flex justify-center lg:hidden">
-            <img src="/brand/qtech-logo.png" :alt="platformName" class="h-11 w-auto dark:hidden" />
-            <img src="/brand/dark-logo.png" :alt="platformName" class="hidden h-11 w-auto dark:block" />
+            <img src="/brand/logo.svg" :alt="platformName" class="h-11 w-auto dark:hidden" />
+            <img src="/brand/logo-dark.svg" :alt="platformName" class="hidden h-11 w-auto dark:block" />
           </RouterLink>
           <RouterView />
         </div>

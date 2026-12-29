@@ -158,7 +158,12 @@ class MembershipService(BaseService):
         if role == StoreRole.EMPLOYEE:
             self._assert_employee_capacity(store)
         return self.repo.create(
-            store=store, user=user, role=role, permissions=perms, is_active=True, invited_by=invited_by
+            store=store,
+            user=user,
+            role=role,
+            permissions=perms,
+            is_active=True,
+            invited_by=invited_by,
         )
 
     @staticmethod

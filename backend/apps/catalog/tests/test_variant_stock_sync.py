@@ -11,10 +11,8 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from apps.catalog.models import Product, ProductVariant
 from apps.catalog.services import CatalogService
 from apps.inventory.models import StockItem
-from apps.stores.models import StoreRole
 
 pytestmark = pytest.mark.django_db
 

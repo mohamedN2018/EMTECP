@@ -206,15 +206,19 @@ class LimitRequest(BaseModel):
         Store, on_delete=models.CASCADE, null=True, blank=True, related_name="limit_requests"
     )
     kind = models.CharField(
-        max_length=16, choices=LimitRequestKind.choices, default=LimitRequestKind.EMPLOYEES,
+        max_length=16,
+        choices=LimitRequestKind.choices,
+        default=LimitRequestKind.EMPLOYEES,
         db_index=True,
     )
     current_limit = models.PositiveIntegerField(default=0)
     requested_limit = models.PositiveIntegerField()
     note = models.TextField(blank=True)
     status = models.CharField(
-        max_length=16, choices=LimitRequestStatus.choices,
-        default=LimitRequestStatus.PENDING, db_index=True,
+        max_length=16,
+        choices=LimitRequestStatus.choices,
+        default=LimitRequestStatus.PENDING,
+        db_index=True,
     )
     resolved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -242,11 +246,14 @@ class PlatformTheme(models.Model):
     class Meta:
         verbose_name = "Platform theme"
 
+    def __str__(self) -> str:
+        return "Platform theme"
+
     def save(self, *args, **kwargs):
         self.id = 1  # enforce a single row
         super().save(*args, **kwargs)
 
     @classmethod
-    def load(cls) -> "PlatformTheme":
+    def load(cls) -> PlatformTheme:
         obj, _ = cls.objects.get_or_create(id=1)
         return obj

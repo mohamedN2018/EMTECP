@@ -269,7 +269,7 @@ watch(() => router.currentRoute.value.fullPath, () => (sidebarOpen.value = false
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'"
     >
       <div class="flex h-16 items-center gap-2 border-b border-slate-100 px-4 dark:border-slate-800">
-        <img :src="theme === 'dark' ? '/brand/dark-logo.png' : '/brand/qtech-logo.png'" alt="q-shop" class="h-9 w-auto" />
+        <img :src="theme === 'dark' ? '/brand/logo-dark.svg' : '/brand/logo.svg'" alt="EMTECP" class="h-9 w-auto" />
         <span class="font-heading text-sm font-bold text-slate-500">
           {{ isAdmin ? (inStore ? $t('admin.managingStore') : $t('admin.adminPanel')) : $t('admin.seller') }}
         </span>

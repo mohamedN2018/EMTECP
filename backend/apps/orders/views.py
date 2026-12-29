@@ -185,7 +185,9 @@ class OrderDetailView(RequireStoreMixin, BaseAPIView):
 
     def _get_order(self, request, order_id) -> Order:
         order = (
-            Order.objects.filter(id=order_id, user=request.user).prefetch_related("items", "events").first()
+            Order.objects.filter(id=order_id, user=request.user)
+            .prefetch_related("items", "events")
+            .first()
         )
         if order is None:
             raise NotFoundError("Order not found.")
@@ -236,7 +238,9 @@ class OrderManageDetailView(StoreContextMixin, BaseAPIView):
 
     def _get_order(self, order_id) -> Order:
         order = (
-            Order.objects.filter(id=order_id, store=self.store).prefetch_related("items", "events").first()
+            Order.objects.filter(id=order_id, store=self.store)
+            .prefetch_related("items", "events")
+            .first()
         )
         if order is None:
             raise NotFoundError("Order not found.")

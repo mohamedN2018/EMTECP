@@ -312,8 +312,12 @@ def test_non_owner_cannot_request(client_for, make_store, make_user):
 
     store, _owner = make_store()
     manager = make_user()
-    StoreMembership.objects.create(store=store, user=manager, role=StoreRole.MANAGER, is_active=True)
-    resp = client_for(manager).post(_limit_requests(store.id), {"requested_limit": 3}, format="json")
+    StoreMembership.objects.create(
+        store=store, user=manager, role=StoreRole.MANAGER, is_active=True
+    )
+    resp = client_for(manager).post(
+        _limit_requests(store.id), {"requested_limit": 3}, format="json"
+    )
     assert resp.status_code == 403
 
 
@@ -336,8 +340,18 @@ def test_admin_approves_request_raises_cap(client_for, make_store, make_user, su
 
     # Owner can now add two employees.
     oc = client_for(owner)
-    assert oc.post(_member_url(store.id), {"email": "e1@example.com", "role": "employee"}, format="json").status_code == 201
-    assert oc.post(_member_url(store.id), {"email": "e2@example.com", "role": "employee"}, format="json").status_code == 201
+    assert (
+        oc.post(
+            _member_url(store.id), {"email": "e1@example.com", "role": "employee"}, format="json"
+        ).status_code
+        == 201
+    )
+    assert (
+        oc.post(
+            _member_url(store.id), {"email": "e2@example.com", "role": "employee"}, format="json"
+        ).status_code
+        == 201
+    )
 
 
 def test_admin_rejects_request_keeps_cap(client_for, make_store, superadmin):
@@ -384,7 +398,9 @@ def test_non_member_non_superuser_still_blocked(client_for, make_store, make_use
     assert client_for(outsider).get(settings_url).status_code == 403
 
 
-def test_seller_requests_more_stores_and_admin_approves(client_for, make_store, make_user, superadmin):
+def test_seller_requests_more_stores_and_admin_approves(
+    client_for, make_store, make_user, superadmin
+):
     store, owner = make_store()  # owner.max_stores defaults to 1
     url = reverse("v1:stores:user-limit-requests")
     req = client_for(owner).post(url, {"requested_limit": 3, "note": "expanding"}, format="json")
@@ -425,15 +441,19 @@ def test_superadmin_updates_theme_and_it_persists(client_for, superadmin):
 
 
 def test_non_admin_cannot_change_theme(client_for, make_user):
-    assert client_for(make_user()).patch(
-        PLATFORM_THEME, {"primary": "#000000"}, format="json"
-    ).status_code == 403
+    assert (
+        client_for(make_user())
+        .patch(PLATFORM_THEME, {"primary": "#000000"}, format="json")
+        .status_code
+        == 403
+    )
 
 
 def test_invalid_theme_color_rejected(client_for, superadmin):
-    assert client_for(superadmin).patch(
-        PLATFORM_THEME, {"primary": "red"}, format="json"
-    ).status_code == 400
+    assert (
+        client_for(superadmin).patch(PLATFORM_THEME, {"primary": "red"}, format="json").status_code
+        == 400
+    )
 
 
 def test_platform_settings_persist_and_are_public(client_for, superadmin):
@@ -464,9 +484,15 @@ def test_platform_settings_persist_and_are_public(client_for, superadmin):
 
 def test_invalid_platform_settings_rejected(client_for, superadmin):
     # Bad email and out-of-choice language/mode are rejected.
-    assert client_for(superadmin).patch(
-        PLATFORM_THEME, {"support_email": "not-an-email"}, format="json"
-    ).status_code == 400
-    assert client_for(superadmin).patch(
-        PLATFORM_THEME, {"default_mode": "sepia"}, format="json"
-    ).status_code == 400
+    assert (
+        client_for(superadmin)
+        .patch(PLATFORM_THEME, {"support_email": "not-an-email"}, format="json")
+        .status_code
+        == 400
+    )
+    assert (
+        client_for(superadmin)
+        .patch(PLATFORM_THEME, {"default_mode": "sepia"}, format="json")
+        .status_code
+        == 400
+    )

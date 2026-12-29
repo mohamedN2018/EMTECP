@@ -296,7 +296,9 @@ class CheckoutService(BaseService):
         order_placed.send(sender=self.__class__, order=order)
         return order
 
-    def _price_cart(self, *, store, user, cart, items, shipping_method_id, country, currency, lat=None, lng=None):
+    def _price_cart(
+        self, *, store, user, cart, items, shipping_method_id, country, currency, lat=None, lng=None
+    ):
         """Compute the full money breakdown for a cart. The single source of truth
         shared by ``checkout`` (persisted) and ``quote`` (preview), so the total a
         buyer sees at checkout always matches the order that gets placed."""
@@ -317,8 +319,13 @@ class CheckoutService(BaseService):
             Decimal("0"),
         )
         method, shipping_total = self._shipping(
-            store=store, method_id=shipping_method_id, country=country,
-            subtotal=subtotal, weight=weight, lat=lat, lng=lng,
+            store=store,
+            method_id=shipping_method_id,
+            country=country,
+            subtotal=subtotal,
+            weight=weight,
+            lat=lat,
+            lng=lng,
         )
         if promo.free_shipping:
             shipping_total = Decimal("0.00")
@@ -337,7 +344,18 @@ class CheckoutService(BaseService):
             "fx": fx,
         }
 
-    def quote(self, *, store, user, shipping_method_id=None, country=None, currency=None, address_id=None, lat=None, lng=None) -> dict:
+    def quote(
+        self,
+        *,
+        store,
+        user,
+        shipping_method_id=None,
+        country=None,
+        currency=None,
+        address_id=None,
+        lat=None,
+        lng=None,
+    ) -> dict:
         """Preview the checkout totals (incl. tax + shipping) without placing the
         order, so the summary shown to the buyer is the real, final amount. Also
         reports whether the store can deliver to the buyer's pinned location."""
@@ -431,7 +449,9 @@ class CheckoutService(BaseService):
         return order
 
     @atomic
-    def advance_status(self, *, order: Order, status, note: str = "", tracking_number=None, carrier=None) -> Order:
+    def advance_status(
+        self, *, order: Order, status, note: str = "", tracking_number=None, carrier=None
+    ) -> Order:
         """Move an order along the fulfillment flow (processing → shipped → out for
         delivery → delivered), recording a tracking event the customer can follow."""
         try:
@@ -533,7 +553,7 @@ class CheckoutService(BaseService):
 
     @staticmethod
     def _resolve_address(*, store, user, address_id):
-        """Return (snapshot, country, lat, lng) for a chosen address, else ({}, None, None, None)."""
+        """Return (snapshot, country, lat, lng); ({}, None, None, None) without an address."""
         if not address_id:
             return {}, None, None, None
         from apps.addresses.services import AddressService

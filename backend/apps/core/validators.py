@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.utils.deconstruct import deconstructible
@@ -14,9 +16,7 @@ phone_validator = RegexValidator(
 
 # Raster image formats only. SVG is deliberately excluded — it is XML and can
 # carry <script>, so serving an uploaded SVG inline is a stored-XSS vector.
-ALLOWED_IMAGE_CONTENT_TYPES = frozenset(
-    {"image/jpeg", "image/png", "image/webp", "image/gif"}
-)
+ALLOWED_IMAGE_CONTENT_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 ALLOWED_IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "gif"})
 MAX_IMAGE_UPLOAD_MB = 5
 
@@ -34,9 +34,7 @@ def validate_image_upload(file, *, max_mb: float = MAX_IMAGE_UPLOAD_MB) -> None:
     from apps.core.exceptions import ValidationError as DomainValidationError
 
     def _reject(message: str) -> None:
-        raise DomainValidationError(
-            message, code="invalid_image", errors={"image": [message]}
-        )
+        raise DomainValidationError(message, code="invalid_image", errors={"image": [message]})
 
     max_bytes = int(max_mb * 1024 * 1024)
     if file.size > max_bytes:
@@ -60,13 +58,11 @@ def validate_image_upload(file, *, max_mb: float = MAX_IMAGE_UPLOAD_MB) -> None:
         Image.open(file).verify()
     except DomainValidationError:
         raise
-    except Exception:  # noqa: BLE001 — any decode failure means "not an image"
+    except Exception:
         _reject("The uploaded file is not a valid image.")
     finally:
-        try:
+        with contextlib.suppress(Exception):
             file.seek(0)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 @deconstructible

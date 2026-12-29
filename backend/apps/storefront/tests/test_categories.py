@@ -33,8 +33,12 @@ def _categorised_product(active_store, make_product, *, store_name, name_en, slu
 
 def test_same_category_across_stores_is_merged(active_store, make_product):
     # Store A has the English label; store B left it blank.
-    _categorised_product(active_store, make_product, store_name="A", name_en="Clothing", slug="a", prod_slug="a")
-    _categorised_product(active_store, make_product, store_name="B", name_en="", slug="b", prod_slug="b")
+    _categorised_product(
+        active_store, make_product, store_name="A", name_en="Clothing", slug="a", prod_slug="a"
+    )
+    _categorised_product(
+        active_store, make_product, store_name="B", name_en="", slug="b", prod_slug="b"
+    )
 
     data = APIClient().get(CATEGORIES).json()["data"]
     rows = [r for r in data if r["name"] == "ملابس"]

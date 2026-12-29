@@ -120,6 +120,8 @@ const router = createRouter({
   }
 });
 
+const BRAND = 'إم تيك بي | EMTECP';
+
 // Dynamic document titles — resolved through i18n so the tab follows the locale.
 const TITLE_KEYS = {
   home: 'nav.home',
@@ -177,7 +179,7 @@ router.afterEach((to) => {
   const consoleMatch = /^(?:admin|seller)-(.+)$/.exec(name);
   const key = consoleMatch ? CONSOLE_TITLE_KEYS[consoleMatch[1]] : TITLE_KEYS[name];
   const label = key ? t(key) : '';
-  document.title = label ? `${label} · q-shop` : 'q-shop';
+  document.title = label ? `${label} · ${BRAND}` : BRAND;
 });
 
 router.beforeEach(async (to) => {

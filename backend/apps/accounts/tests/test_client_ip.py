@@ -21,9 +21,7 @@ def test_single_proxy_uses_rightmost_entry():
 
 @override_settings(TRUSTED_PROXY_COUNT=2)
 def test_two_proxies_counts_from_right():
-    req = _Req(
-        HTTP_X_FORWARDED_FOR="1.2.3.4, 203.0.113.9, 10.0.0.3", REMOTE_ADDR="10.0.0.2"
-    )
+    req = _Req(HTTP_X_FORWARDED_FOR="1.2.3.4, 203.0.113.9, 10.0.0.3", REMOTE_ADDR="10.0.0.2")
     assert get_client_ip(req) == "203.0.113.9"
 
 

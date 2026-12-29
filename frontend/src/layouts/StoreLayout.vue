@@ -44,7 +44,7 @@ const { theme } = useTheme();
 // (fall back to sensible defaults when the platform config hasn't loaded yet).
 const cfg = computed(() => brand.value || {});
 const SUPPORT_PHONE = computed(() => cfg.value.support_phone || '+0121234567890');
-const SUPPORT_EMAIL = computed(() => cfg.value.support_email || 'support@q-shop.com');
+const SUPPORT_EMAIL = computed(() => cfg.value.support_email || 'support@emtecp.com');
 const address = computed(() => cfg.value.address || '123 Market Street, Cairo');
 const socials = computed(() => [
   { icon: Facebook, url: cfg.value.facebook },
@@ -168,7 +168,7 @@ onMounted(async () => {
           <component :is="mobileNav ? X : Menu" class="h-5 w-5" />
         </button>
         <RouterLink :to="{ name: 'home' }" class="flex shrink-0 items-center">
-          <img :src="theme === 'dark' ? '/brand/dark-logo.png' : '/brand/qtech-logo.png'" alt="q-shop" class="h-9 w-auto lg:h-12" />
+          <img :src="theme === 'dark' ? '/brand/logo-dark.svg' : '/brand/logo.svg'" alt="EMTECP" class="h-9 w-auto lg:h-12" />
         </RouterLink>
 
         <!-- Desktop interactive search -->
@@ -312,7 +312,7 @@ onMounted(async () => {
     <footer class="bg-primary-900 text-white/70">
       <div class="container grid gap-8 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <img src="/brand/dark-logo.png" alt="q-shop" class="mb-4 h-16 w-auto" />
+          <img src="/brand/logo-dark.svg" alt="EMTECP" class="mb-4 h-16 w-auto" />
           <p class="text-sm leading-7">{{ t('footer.about') }}</p>
           <div class="mt-4 flex gap-2">
             <a v-for="(s, i) in socials" :key="i" :href="s.url || '#'" :target="s.url ? '_blank' : undefined" rel="noopener" class="grid h-9 w-9 place-items-center rounded-full border border-white/20 hover:bg-primary-600 hover:text-white"><component :is="s.icon" class="h-4 w-4" /></a>

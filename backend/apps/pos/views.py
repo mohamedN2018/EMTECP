@@ -87,9 +87,7 @@ class PosConnectionView(StoreContextMixin, BaseAPIView):
 class PosConnectionRotateView(StoreContextMixin, BaseAPIView):
     def post(self, request: Request) -> Response:
         self.require_write(area=_POS_AREA)
-        connection = PosConnection.all_objects.filter(
-            store=self.store, is_deleted=False
-        ).first()
+        connection = PosConnection.all_objects.filter(store=self.store, is_deleted=False).first()
         if connection is None:
             raise NotFoundError("No cashier is linked to this store.")
         api_key = PosService().rotate_key(connection=connection)
@@ -147,9 +145,7 @@ class PosStockView(_PosMachineView):
     def get(self, request: Request) -> Response:
         raw = request.query_params.get("sku", "")
         skus = [s.strip() for s in raw.split(",") if s.strip()] or None
-        snapshot = PosService().stock_snapshot(
-            store=request.pos_connection.store, skus=skus
-        )
+        snapshot = PosService().stock_snapshot(store=request.pos_connection.store, skus=skus)
         return APIResponse.success({"items": snapshot})
 
 

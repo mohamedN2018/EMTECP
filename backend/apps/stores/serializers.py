@@ -272,15 +272,15 @@ THEME_FONTS = ["Cairo", "Tajawal", "Almarai", "Roboto", "Open Sans"]
 # blob, served at /platform/theme/ and applied app-wide on boot.
 DEFAULT_THEME = {
     # Branding
-    "preset": "sunset",
-    "primary": "#F28B00",
-    "secondary": "#F92400",
-    "background": "#F5F5F5",
+    "preset": "emtecp",
+    "primary": "#E60000",
+    "secondary": "#B80000",
+    "background": "#F6F6F6",
     "font": "Cairo",
     "heading_font": "Cairo",
     # General site settings
-    "platform_name": "q-shop",
-    "support_email": "support@q-shop.com",
+    "platform_name": "EMTECP",
+    "support_email": "support@emtecp.com",
     "support_phone": "+0121234567890",
     "address": "123 Market Street, Cairo",
     "facebook": "",

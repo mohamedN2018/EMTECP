@@ -107,6 +107,14 @@ npm run dev
 ### الباقي
 
 - [ ] لوحة البائع: هوية المتجر، قائمة النشر، نافذة الاستيراد، وصورة القسم
+  - اتكتبت ولسه ماتركّبتش ولا اتجرّبت: `ReadinessCard.vue` و`BrandingCard.vue` و`ImportModal.vue` في `frontend/src/components/seller/`
+  - ناقص في `services/seller.js`: دالة `importCatalog(file, dryRun)`، ومتابعة نسبة الرفع في `uploadBranding`، و`deleteBranding` لازم تبعت `field` مش `kind`
+  - ناقص `te` في `i18n/index.js`، وملف `public/templates/products-template.csv`
+  - تركيب المكونات في لوحة البائع والإعدادات والمنتجات (`?new=1` و`?import=1`)، وصورة القسم، وطلبات التوثيق في لوحة الإدارة
+  - تحويل زرار "متجر جديد" في لوحة التحكم لصفحة `/open-store`، وشيل اختيار الحالة من إعدادات المتجر
+- [ ] تجربة معالج إنشاء المتجر من الأول للآخر
+- [ ] صفحة الدفع: نصوص `checkout.cartChanged` و`checkout.chooseShipping` بالعربي والإنجليزي
+- [ ] حسابي: زرار طلب الإرجاع يظهر بس لو `is_returnable`. لوحة الطلبات: إلغاء الطلب متاح لحد التسليم
 - [ ] مراجعة كل الصفحات على الموبايل والوضع الداكن والإنجليزي
 - [ ] محركات البحث: `sitemap.xml`، بيانات منظمة، ومعاينة المشاركة
 - [ ] تحديث README وفحص نهائي كامل

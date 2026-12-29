@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from django.utils import timezone
-from django.utils.text import slugify
 
 from apps.accounts.repositories import UserRepository
 from apps.core.exceptions import ConflictError, NotFoundError, ValidationError
+from apps.core.images import BANNER_SIDE, LOGO_SIDE, process_upload
 from apps.core.services import BaseService, atomic
+from apps.core.slugs import latin_slug
 from apps.stores.models import (
     LimitRequest,
     LimitRequestKind,
@@ -19,6 +20,7 @@ from apps.stores.models import (
     StoreStatus,
 )
 from apps.stores.repositories import StoreMembershipRepository, StoreRepository
+from apps.stores.templates_catalog import STORE_TEMPLATES
 
 _UPDATABLE_STORE_FIELDS = (
     "name",
@@ -32,9 +34,17 @@ _UPDATABLE_STORE_FIELDS = (
     "language",
     "timezone",
     "country",
-    "logo",
-    "banner",
+    "city",
+    "tagline",
+    "tagline_en",
+    "business_type",
+    "accent_color",
+    "shipping_policy",
+    "return_policy",
 )
+_BRANDING = {"logo": LOGO_SIDE, "banner": BANNER_SIDE}
+# Paths the SPA (or a likely future page) owns; a store must not shadow them.
+_RESERVED_SLUGS = {"admin", "seller", "api", "auth", "store", "stores", "support", "new"}
 _MANAGEABLE_ROLES = {StoreRole.MANAGER, StoreRole.EMPLOYEE}
 
 
@@ -56,7 +66,12 @@ class StoreService(BaseService):
                 "Contact the platform admin to raise it.",
                 code="store_limit_reached",
             )
-        slug = data.get("slug") or self._unique_slug(data["name"])
+        requested = latin_slug(data.get("slug", ""))
+        if requested and not self.slug_available(requested):
+            raise ConflictError("This store address is already taken.", code="slug_taken")
+        slug = requested or self._unique_slug(data.get("name_en") or data["name"])
+        business_type = data.get("business_type") or "general"
+        template = STORE_TEMPLATES.get(business_type, STORE_TEMPLATES["general"])
         store = self.store_repo.create(
             name=data["name"],
             name_en=data.get("name_en", ""),
@@ -70,10 +85,129 @@ class StoreService(BaseService):
             language=data.get("language", "en"),
             timezone=data.get("timezone", "UTC"),
             country=data.get("country", ""),
+            city=data.get("city", ""),
+            tagline=data.get("tagline", ""),
+            tagline_en=data.get("tagline_en", ""),
+            business_type=business_type,
+            accent_color=data.get("accent_color") or template["accent_color"],
+            shipping_policy=data.get("shipping_policy", ""),
+            return_policy=data.get("return_policy", ""),
             status=StoreStatus.DRAFT,
         )
         StoreSettings.objects.create(store=store)
         self.membership_repo.create(store=store, user=owner, role=StoreRole.OWNER, is_active=True)
+        if data.get("with_starter_categories"):
+            self._add_starter_categories(store=store, template=template)
+        if data.get("shipping_price") is not None:
+            self._add_flat_shipping(
+                store=store, price=data["shipping_price"], free_over=data.get("shipping_free_over")
+            )
+        return store
+
+    @staticmethod
+    def _add_starter_categories(*, store: Store, template: dict) -> None:
+        from apps.catalog.services import CatalogService
+
+        for position, (name, name_en) in enumerate(template["categories"]):
+            CatalogService().create_category(
+                store=store, data={"name": name, "name_en": name_en, "position": position}
+            )
+
+    @staticmethod
+    def _add_flat_shipping(*, store: Store, price, free_over) -> None:
+        from apps.shipping.services import ShippingService
+
+        service = ShippingService()
+        zone = service.create_zone(
+            store=store, data={"name": "Default", "is_default": True, "countries": []}
+        )
+        service.add_method(
+            store=store,
+            zone=zone,
+            data={"name": "توصيل عادي", "price": price, "free_over": free_over},
+        )
+
+    # --- Branding ---
+    def set_branding(self, *, store: Store, files: dict) -> Store:
+        """Store an optimised logo and/or banner, replacing the previous file."""
+        images = {
+            field: process_upload(files[field], max_side=side, field=field)
+            for field, side in _BRANDING.items()
+            if files.get(field) is not None
+        }
+        if not images:
+            raise ValidationError("Send a logo or a banner image.", code="no_image")
+        previous = [getattr(store, field).name for field in images if getattr(store, field)]
+        storage = store._meta.get_field("logo").storage
+        for field, content in images.items():
+            getattr(store, field).save(content.name, content, save=False)
+        store.save(update_fields=[*images, "updated_at"])
+        for name in previous:
+            storage.delete(name)
+        return store
+
+    def clear_branding(self, *, store: Store, field: str) -> Store:
+        if field not in _BRANDING:
+            raise ValidationError("Unknown branding field.", code="unknown_field")
+        if getattr(store, field):
+            getattr(store, field).delete(save=False)
+            setattr(store, field, None)
+            store.save(update_fields=[field, "updated_at"])
+        return store
+
+    # --- Launch ---
+    def readiness(self, store: Store) -> dict:
+        """What is done / missing before the store can go live. Only the
+        ``required`` steps block publishing; the rest are recommendations."""
+        from apps.catalog.models import Product, ProductStatus
+        from apps.shipping.models import ShippingMethod
+
+        products = Product.all_objects.filter(
+            store=store, status=ProductStatus.PUBLISHED, is_deleted=False
+        )
+        steps = [
+            ("product", True, products.exists()),
+            (
+                "shipping",
+                True,
+                ShippingMethod.all_objects.filter(store=store, is_deleted=False).exists(),
+            ),
+            ("logo", False, bool(store.logo)),
+            ("banner", False, bool(store.banner)),
+            ("description", False, bool(store.description)),
+            ("contact", False, bool(store.phone or store.email)),
+            ("policies", False, bool(store.return_policy and store.shipping_policy)),
+        ]
+        return {
+            "status": store.status,
+            "can_publish": all(done for _, required, done in steps if required),
+            "progress": round(100 * sum(done for *_, done in steps) / len(steps)),
+            "steps": [{"key": k, "required": r, "done": d} for k, r, d in steps],
+        }
+
+    def publish(self, *, store: Store) -> Store:
+        if store.status in {StoreStatus.SUSPENDED, StoreStatus.CLOSED}:
+            raise ValidationError(
+                "Only a draft store can be published here.", code="store_not_draft"
+            )
+        report = self.readiness(store)
+        if not report["can_publish"]:
+            missing = [s["key"] for s in report["steps"] if s["required"] and not s["done"]]
+            raise ValidationError(
+                "Finish the required steps before publishing.",
+                code="store_not_ready",
+                errors={"missing": missing},
+            )
+        store.status = StoreStatus.ACTIVE
+        store.save(update_fields=["status", "updated_at"])
+        return store
+
+    def request_verification(self, *, store: Store) -> Store:
+        if store.is_verified:
+            raise ConflictError("This store is already verified.", code="already_verified")
+        if store.verification_requested_at is None:
+            store.verification_requested_at = timezone.now()
+            store.save(update_fields=["verification_requested_at", "updated_at"])
         return store
 
     @atomic
@@ -95,11 +229,18 @@ class StoreService(BaseService):
         settings_obj.save()
         return settings_obj
 
+    def slug_available(self, slug: str) -> bool:
+        return slug not in _RESERVED_SLUGS and not self.store_repo.slug_exists(slug)
+
+    def suggest_slug(self, text: str) -> str:
+        """A free, readable address derived from ``text``."""
+        return self._unique_slug(text)
+
     def _unique_slug(self, name: str) -> str:
-        base = slugify(name)[:240] or "store"
+        base = latin_slug(name) or "store"
         slug = base
         suffix = 1
-        while self.store_repo.slug_exists(slug):
+        while not self.slug_available(slug):
             suffix += 1
             slug = f"{base}-{suffix}"
         return slug

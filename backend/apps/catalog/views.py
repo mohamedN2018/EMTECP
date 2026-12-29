@@ -14,6 +14,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 
 from apps.catalog.access import StoreContextMixin
+from apps.catalog.importer import ProductImportService
 from apps.catalog.models import (
     Attribute,
     Brand,
@@ -94,6 +95,43 @@ class CategoryDetailView(
         instance.delete()
 
 
+class CategoryImageView(StoreContextMixin, BaseAPIView):
+    """Upload/replace or remove a category's picture (multipart)."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def _get(self, category_id) -> Category:
+        category = Category.objects.filter(id=category_id).first()
+        if category is None:
+            raise NotFoundError("Category not found.")
+        return category
+
+    def post(self, request, category_id):
+        from apps.core.exceptions import ValidationError
+        from apps.core.images import CATEGORY_SIDE, process_upload
+
+        self.require_write()
+        category = self._get(category_id)
+        if request.FILES.get("image") is None:
+            raise ValidationError(
+                "No image file provided.",
+                code="no_image",
+                errors={"image": ["An image is required."]},
+            )
+        category.image = process_upload(request.FILES["image"], max_side=CATEGORY_SIDE)
+        category.save(update_fields=["image", "updated_at"])
+        return APIResponse.success(CategorySerializer(category).data, message="Image uploaded.")
+
+    def delete(self, request, category_id):
+        self.require_write()
+        category = self._get(category_id)
+        category.image.delete(save=False)
+        category.image = None
+        category.save(update_fields=["image", "updated_at"])
+        return APIResponse.success(message="Image removed.")
+
+
 # --- Brand -----------------------------------------------------------------
 class BrandListCreateView(StoreContextMixin, BaseGenericAPIView, generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated]
@@ -157,6 +195,24 @@ class ProductListCreateView(StoreContextMixin, BaseGenericAPIView, generics.List
         )
 
 
+class ProductImportView(StoreContextMixin, BaseAPIView):
+    """Bulk create/update products from a CSV or XLSX file.
+
+    ``dry_run=1`` validates and returns the per-row result without writing.
+    """
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        self.require_write()
+        dry_run = str(request.data.get("dry_run", "")).lower() in {"1", "true", "yes"}
+        report = ProductImportService().run(
+            store=self.store, file=request.FILES.get("file"), dry_run=dry_run
+        )
+        return APIResponse.success(report, message="Checked." if dry_run else "Import finished.")
+
+
 class ProductDetailView(
     StoreContextMixin, BaseGenericAPIView, generics.RetrieveUpdateDestroyAPIView
 ):
@@ -194,7 +250,7 @@ class ProductImageView(StoreContextMixin, BaseAPIView):
 
     def post(self, request, product_id):
         from apps.core.exceptions import ValidationError
-        from apps.core.validators import validate_image_upload
+        from apps.core.images import PRODUCT_SIDE, process_upload
 
         self.require_write()
         product = self._get(product_id)
@@ -205,8 +261,7 @@ class ProductImageView(StoreContextMixin, BaseAPIView):
                 code="no_image",
                 errors={"image": ["An image is required."]},
             )
-        validate_image_upload(file)
-        product.image = file
+        product.image = process_upload(file, max_side=PRODUCT_SIDE)
         product.save(update_fields=["image", "updated_at"])
         return APIResponse.success(
             ProductSerializer(product, context={"request": request}).data, message="Image uploaded."
@@ -243,7 +298,7 @@ class ProductGalleryView(StoreContextMixin, BaseAPIView):
 
     def post(self, request, product_id):
         from apps.core.exceptions import ValidationError
-        from apps.core.validators import validate_image_upload
+        from apps.core.images import PRODUCT_SIDE, process_upload
 
         self.require_write()
         product = self._product(product_id)
@@ -262,7 +317,7 @@ class ProductGalleryView(StoreContextMixin, BaseAPIView):
                 code="no_image",
                 errors={"image": ["An image is required."]},
             )
-        validate_image_upload(file)
+        file = process_upload(file, max_side=PRODUCT_SIDE)
         next_pos = (product.images.aggregate(m=Max("position"))["m"] or 0) + 1
         image = ProductImage.objects.create(
             store=product.store,

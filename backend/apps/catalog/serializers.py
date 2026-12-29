@@ -41,6 +41,8 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
 
 class CategorySerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
     class Meta:
         model = Category
         fields = (
@@ -50,6 +52,7 @@ class CategorySerializer(serializers.ModelSerializer):
             "slug",
             "parent",
             "description",
+            "image",
             "is_active",
             "position",
             "meta_title",
@@ -59,6 +62,9 @@ class CategorySerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "slug", "created_at", "updated_at")
+
+    def get_image(self, obj):
+        return obj.image.url if obj.image else None
 
 
 class BrandSerializer(serializers.ModelSerializer):

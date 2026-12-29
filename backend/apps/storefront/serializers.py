@@ -96,10 +96,62 @@ class StorefrontReviewSerializer(serializers.ModelSerializer):
 class StorefrontStoreSerializer(LocalizedNameMixin, serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
+    tagline = serializers.SerializerMethodField()
+    # Origin-relative, like product images (see ``image_url``).
+    logo = serializers.SerializerMethodField()
+    banner = serializers.SerializerMethodField()
+    # Annotated by the views.
+    product_count = serializers.IntegerField(read_only=True, default=0)
+    rating = serializers.SerializerMethodField()
+    review_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Store
-        fields = ("id", "name", "slug", "description", "logo", "banner", "currency", "country")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "tagline",
+            "description",
+            "logo",
+            "banner",
+            "accent_color",
+            "business_type",
+            "is_verified",
+            "city",
+            "country",
+            "currency",
+            "product_count",
+            "rating",
+            "review_count",
+            "created_at",
+        )
+        read_only_fields = fields
+
+    def get_tagline(self, obj):
+        return localized(obj, "tagline", self.context)
+
+    def get_logo(self, obj):
+        return obj.logo.url if obj.logo else None
+
+    def get_banner(self, obj):
+        return obj.banner.url if obj.banner else None
+
+    def get_rating(self, obj):
+        return round(float(getattr(obj, "rating_avg", None) or 0), 1)
+
+
+class StorefrontStoreDetailSerializer(StorefrontStoreSerializer):
+    """The store page: adds contact details and policies."""
+
+    class Meta(StorefrontStoreSerializer.Meta):
+        fields = (
+            *StorefrontStoreSerializer.Meta.fields,
+            "phone",
+            "email",
+            "shipping_policy",
+            "return_policy",
+        )
         read_only_fields = fields
 
 
@@ -152,6 +204,8 @@ class StorefrontProductSerializer(LocalizedNameMixin, serializers.ModelSerialize
     currency = serializers.CharField(source="store.currency", read_only=True)
     store = serializers.UUIDField(source="store_id", read_only=True)
     store_slug = serializers.CharField(source="store.slug", read_only=True)
+    store_name = serializers.SerializerMethodField()
+    store_verified = serializers.BooleanField(source="store.is_verified", read_only=True)
     rating = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
     in_stock = serializers.SerializerMethodField()
@@ -171,11 +225,16 @@ class StorefrontProductSerializer(LocalizedNameMixin, serializers.ModelSerialize
             "currency",
             "store",
             "store_slug",
+            "store_name",
+            "store_verified",
             "rating",
             "review_count",
             "in_stock",
         )
         read_only_fields = fields
+
+    def get_store_name(self, obj) -> str:
+        return localized(obj.store, "name", self.context)
 
     def get_in_stock(self, obj) -> bool:
         return product_in_stock(obj)

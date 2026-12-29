@@ -72,6 +72,7 @@ class Category(TenantOwnedModel, SEOFields):
         related_name="children",
     )
     description = models.TextField(blank=True)
+    image = models.ImageField(upload_to="categories/", null=True, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
     position = models.PositiveIntegerField(default=0)
 

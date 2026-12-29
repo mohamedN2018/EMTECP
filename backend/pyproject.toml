@@ -28,6 +28,13 @@ ignore = [
     "RUF012", # mutable class attrs (Django Meta / DRF)
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Arabic letters are data here, not look-alike typos.
+"apps/core/slugs.py" = ["RUF001"]
+"apps/catalog/importer.py" = ["RUF001"]
+"apps/core/demo/catalog.py" = ["RUF001", "E501"]
+"apps/catalog/tests/test_product_import.py" = ["RUF001"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["apps", "config"]
 

@@ -35,6 +35,9 @@ channels-redis==4.2.1
 # --- Media processing ---
 Pillow==11.0.0
 
+# --- Bulk product import (XLSX) ---
+openpyxl==3.1.5
+
 # --- Object storage (S3 / MinIO) ---
 django-storages==1.14.4
 boto3==1.35.71

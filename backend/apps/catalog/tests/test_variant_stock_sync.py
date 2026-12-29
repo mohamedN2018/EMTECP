@@ -76,6 +76,8 @@ def test_storefront_reports_in_stock_after_form_save(store_client, make_store):
     """End to end through the API: a published product whose default variant was
     given a quantity reads as ``in_stock`` on the public storefront."""
     store, owner = make_store()
+    store.status = "active"  # products of a draft store are not public
+    store.save()
     client = store_client(owner, store)
 
     product_id = client.post(

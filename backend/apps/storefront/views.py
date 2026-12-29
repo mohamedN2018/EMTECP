@@ -6,7 +6,21 @@ with explicit ``is_deleted=False`` filters instead of the tenant-scoped default.
 
 from __future__ import annotations
 
-from django.db.models import Avg, Count, Exists, F, Max, OuterRef, Prefetch, Q
+from decimal import Decimal, InvalidOperation
+
+from django.db.models import (
+    Avg,
+    Count,
+    Exists,
+    F,
+    IntegerField,
+    Max,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+)
+from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
@@ -24,6 +38,7 @@ from .serializers import (
     StorefrontProductDetailSerializer,
     StorefrontProductSerializer,
     StorefrontReviewSerializer,
+    StorefrontStoreDetailSerializer,
     StorefrontStoreSerializer,
 )
 
@@ -70,8 +85,70 @@ def _annotate_rating(qs):
     )
 
 
+def _public_stores():
+    """Active stores with their live product count and approved-review rating."""
+    from apps.reviews.models import Review, ReviewStatus
+
+    # Subqueries (not joins): products x reviews would multiply the counts.
+    products = (
+        Product.all_objects.filter(
+            store=OuterRef("pk"), status=ProductStatus.PUBLISHED, is_deleted=False
+        )
+        .order_by()
+        .values("store")
+        .annotate(n=Count("pk"))
+    )
+    reviews = (
+        Review.all_objects.filter(
+            store=OuterRef("pk"), status=ReviewStatus.APPROVED, is_deleted=False
+        )
+        .order_by()
+        .values("store")
+        .annotate(n=Count("pk"), avg=Avg("rating"))
+    )
+    return Store.all_objects.filter(status=StoreStatus.ACTIVE, is_deleted=False).annotate(
+        product_count=Coalesce(Subquery(products.values("n"), output_field=IntegerField()), 0),
+        review_count=Coalesce(Subquery(reviews.values("n"), output_field=IntegerField()), 0),
+        rating_avg=Subquery(reviews.values("avg")),
+    )
+
+
+_PRODUCT_ORDER = {
+    "newest": ("-created_at",),
+    "price_asc": ("sort_price", "-created_at"),
+    "price_desc": ("-sort_price", "-created_at"),
+    "rating": (F("rating_avg").desc(nulls_last=True), "-rating_count", "-created_at"),
+}
+
+
+def _price_param(params, name: str) -> Decimal | None:
+    """A non-negative price from the query string; junk is ignored."""
+    try:
+        value = Decimal(params.get(name, ""))
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() and value >= 0 else None
+
+
+def _filter_and_sort(qs, params):
+    """Shared price range / verified / sort handling for product listings."""
+    # The price shoppers see: the default active variant, else the first one.
+    shown = ProductVariant.all_objects.filter(
+        product=OuterRef("pk"), is_active=True, is_deleted=False
+    ).order_by("-is_default", "position", "created_at")
+    qs = qs.annotate(sort_price=Subquery(shown.values("price")[:1]))
+    low, high = _price_param(params, "min_price"), _price_param(params, "max_price")
+    if low is not None:
+        qs = qs.filter(sort_price__gte=low)
+    if high is not None:
+        qs = qs.filter(sort_price__lte=high)
+    if params.get("verified"):
+        qs = qs.filter(store__is_verified=True)
+    return qs.order_by(*_PRODUCT_ORDER.get(params.get("sort"), _PRODUCT_ORDER["newest"]))
+
+
 def _active_store_or_404(slug: str) -> Store:
-    store = Store.all_objects.filter(slug=slug, status=StoreStatus.ACTIVE, is_deleted=False).first()
+    store = _public_stores().filter(slug=slug).first()
     if store is None:
         raise NotFoundError("Store not found.")
     return store
@@ -83,21 +160,68 @@ class StorefrontStoreListView(BaseGenericAPIView, generics.ListAPIView):
     serializer_class = StorefrontStoreSerializer
 
     def get_queryset(self):
-        return Store.all_objects.filter(status=StoreStatus.ACTIVE, is_deleted=False).order_by(
-            "name"
-        )
+        params = self.request.query_params
+        qs = _public_stores()
+        if params.get("search"):
+            term = params["search"]
+            qs = qs.filter(
+                Q(name__icontains=term) | Q(name_en__icontains=term) | Q(tagline__icontains=term)
+            )
+        if params.get("type"):
+            qs = qs.filter(business_type=params["type"])
+        if params.get("verified"):
+            qs = qs.filter(is_verified=True)
+        # Verified and fuller stores first, so visitors never land on an empty one.
+        return qs.order_by("-is_verified", "-product_count", "name")
 
 
 @extend_schema(tags=["Storefront"])
 class StorefrontStoreDetailView(BaseAPIView):
     permission_classes = [AllowAny]
 
-    @extend_schema(responses=StorefrontStoreSerializer)
+    @extend_schema(responses=StorefrontStoreDetailSerializer)
     def get(self, request: Request, slug: str) -> Response:
         store = _active_store_or_404(slug)
-        return APIResponse.success(
-            StorefrontStoreSerializer(store, context={"request": request}).data
+        data = StorefrontStoreDetailSerializer(store, context={"request": request}).data
+        data["categories"] = _category_rows(Q(store=store))
+        return APIResponse.success(data)
+
+
+def _category_rows(scope: Q) -> list[dict]:
+    """Categories with published products, deduplicated by name."""
+    rows = (
+        Category.all_objects.filter(
+            scope,
+            is_deleted=False,
+            is_active=True,
+            store__status=StoreStatus.ACTIVE,
+            store__is_deleted=False,
         )
+        # Dedup by the canonical `name` ONLY (the filter key), so the same
+        # category never splits into two rows across stores. Max picks a single
+        # representative label/picture: a non-empty value wins over an empty one.
+        .values("name")
+        .annotate(
+            en_label=Max("name_en"),
+            picture=Max("image"),
+            product_count=Count(
+                "products",
+                filter=Q(products__status=ProductStatus.PUBLISHED, products__is_deleted=False),
+            ),
+        )
+        .filter(product_count__gt=0)
+        .order_by("name")
+    )
+    storage = Category._meta.get_field("image").storage
+    return [
+        {
+            "name": r["name"],
+            "name_en": r["en_label"] or "",
+            "image": storage.url(r["picture"]) if r["picture"] else None,
+            "product_count": r["product_count"],
+        }
+        for r in rows
+    ]
 
 
 @extend_schema(tags=["Storefront"])
@@ -108,34 +232,7 @@ class StorefrontCategoryListView(BaseAPIView):
     permission_classes = [AllowAny]
 
     def get(self, request: Request) -> Response:
-        rows = (
-            Category.all_objects.filter(
-                is_deleted=False,
-                is_active=True,
-                store__status=StoreStatus.ACTIVE,
-                store__is_deleted=False,
-            )
-            # Dedup by the canonical `name` ONLY (the filter key), so the same
-            # category never splits into two rows across stores. Take a single
-            # representative English label via Max — a non-empty `name_en` wins
-            # over an empty one — so English mode never falls back to Arabic when
-            # *any* store provided the translation.
-            .values("name")
-            .annotate(
-                en_label=Max("name_en"),
-                product_count=Count(
-                    "products",
-                    filter=Q(products__status=ProductStatus.PUBLISHED, products__is_deleted=False),
-                ),
-            )
-            .filter(product_count__gt=0)
-            .order_by("name")
-        )
-        data = [
-            {"name": r["name"], "name_en": r["en_label"] or "", "product_count": r["product_count"]}
-            for r in rows
-        ]
-        return APIResponse.success(data)
+        return APIResponse.success(_category_rows(Q()))
 
 
 @extend_schema(tags=["Storefront"])
@@ -163,7 +260,11 @@ class StorefrontAllProductsView(BaseGenericAPIView, generics.ListAPIView):
             qs = qs.filter(store__slug=params["store"])
         if params.get("search"):
             term = params["search"]
-            qs = qs.filter(Q(name__icontains=term) | Q(description__icontains=term))
+            qs = qs.filter(
+                Q(name__icontains=term)
+                | Q(name_en__icontains=term)
+                | Q(description__icontains=term)
+            )
         if params.get("on_sale"):
             qs = qs.filter(
                 variants__is_active=True,
@@ -172,7 +273,7 @@ class StorefrontAllProductsView(BaseGenericAPIView, generics.ListAPIView):
         # Hide sold-out products (used by the home page so they don't take space).
         if params.get("in_stock"):
             qs = qs.filter(_in_stock_filter())
-        return qs.order_by("-created_at")
+        return _filter_and_sort(qs, params)
 
 
 @extend_schema(tags=["Storefront"])
@@ -191,9 +292,12 @@ class StorefrontProductListView(BaseGenericAPIView, generics.ListAPIView):
             .select_related("store")
             .prefetch_related("variants", "images", _STOCK_PREFETCH)
         )
-        if self.request.query_params.get("in_stock"):
+        params = self.request.query_params
+        if params.get("category"):
+            qs = qs.filter(category__name=params["category"])
+        if params.get("in_stock"):
             qs = qs.filter(_in_stock_filter())
-        return qs.order_by("-created_at")
+        return _filter_and_sort(qs, params)
 
 
 @extend_schema(tags=["Storefront"])
@@ -229,9 +333,7 @@ class StorefrontProductDetailView(BaseAPIView):
     @extend_schema(responses=StorefrontProductDetailSerializer)
     def get(self, request: Request, product_id) -> Response:
         product = (
-            Product.all_objects.filter(
-                id=product_id, status=ProductStatus.PUBLISHED, is_deleted=False
-            )
+            Product.all_objects.filter(_PUBLIC_PRODUCTS, id=product_id)
             .select_related("store")
             .prefetch_related("variants", "images", _STOCK_PREFETCH)
             .first()

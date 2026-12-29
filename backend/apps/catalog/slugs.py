@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from django.utils.text import slugify
+from apps.core.slugs import latin_slug
 
 
 def unique_slug(model, *, store, name: str, instance=None) -> str:
     """Return a store-unique slug derived from ``name`` (ignores soft-deleted rows)."""
-    base = slugify(name)[:240] or "item"
+    base = latin_slug(name) or "item"
     slug = base
     suffix = 1
     qs = model.all_objects.filter(store=store, is_deleted=False)

@@ -14,6 +14,7 @@ from apps.stores.models import (
     StoreSettings,
     StoreStatus,
 )
+from apps.stores.templates_catalog import BUSINESS_TYPES
 
 
 # --- Store -----------------------------------------------------------------
@@ -37,10 +38,18 @@ class StoreSerializer(serializers.ModelSerializer):
             "logo",
             "banner",
             "is_verified",
+            "verification_requested_at",
             "currency",
             "language",
             "timezone",
             "country",
+            "city",
+            "tagline",
+            "tagline_en",
+            "business_type",
+            "accent_color",
+            "shipping_policy",
+            "return_policy",
             "created_at",
             "updated_at",
         )
@@ -49,7 +58,10 @@ class StoreSerializer(serializers.ModelSerializer):
             "slug",
             "owner",
             "owner_email",
+            "logo",
+            "banner",
             "is_verified",
+            "verification_requested_at",
             "created_at",
             "updated_at",
         )
@@ -65,6 +77,27 @@ class StoreCreateSerializer(serializers.Serializer):
     language = serializers.CharField(required=False, default="en", max_length=10)
     timezone = serializers.CharField(required=False, default="UTC", max_length=64)
     country = serializers.CharField(required=False, allow_blank=True, default="", max_length=2)
+    # Wizard fields (all optional; a bare name still creates a store).
+    slug = serializers.CharField(required=False, allow_blank=True, default="", max_length=80)
+    description_en = serializers.CharField(required=False, allow_blank=True, default="")
+    tagline = serializers.CharField(required=False, allow_blank=True, default="", max_length=160)
+    tagline_en = serializers.CharField(required=False, allow_blank=True, default="", max_length=160)
+    city = serializers.CharField(required=False, allow_blank=True, default="", max_length=80)
+    business_type = serializers.ChoiceField(
+        choices=BUSINESS_TYPES, required=False, default="general"
+    )
+    accent_color = serializers.RegexField(
+        r"^#[0-9a-fA-F]{6}$", required=False, allow_blank=True, default=""
+    )
+    shipping_policy = serializers.CharField(required=False, allow_blank=True, default="")
+    return_policy = serializers.CharField(required=False, allow_blank=True, default="")
+    with_starter_categories = serializers.BooleanField(required=False, default=False)
+    shipping_price = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
+    shipping_free_over = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
 
 
 class StoreUpdateSerializer(serializers.ModelSerializer):
@@ -78,12 +111,17 @@ class StoreUpdateSerializer(serializers.ModelSerializer):
             "status",
             "email",
             "phone",
-            "logo",
-            "banner",
             "currency",
             "language",
             "timezone",
             "country",
+            "city",
+            "tagline",
+            "tagline_en",
+            "business_type",
+            "accent_color",
+            "shipping_policy",
+            "return_policy",
         )
         extra_kwargs = {field: {"required": False} for field in fields}
 
@@ -188,6 +226,7 @@ class PlatformStoreSerializer(serializers.ModelSerializer):
             "currency",
             "country",
             "is_verified",
+            "verification_requested_at",
             "created_at",
         )
         read_only_fields = fields

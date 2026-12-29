@@ -12,10 +12,14 @@ tenant-aware managers (see :class:`apps.core.models.TenantOwnedModel`).
 from __future__ import annotations
 
 from django.conf import settings
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 
 from apps.core.models import BaseModel
+from apps.stores.templates_catalog import BUSINESS_TYPES
+
+hex_color_validator = RegexValidator(r"^#[0-9a-fA-F]{6}$", "Use a #RRGGBB colour.")
 
 
 class StoreStatus(models.TextChoices):
@@ -49,6 +53,12 @@ class Store(BaseModel):
     description = models.TextField(blank=True)
     description_en = models.TextField(blank=True)
 
+    tagline = models.CharField(max_length=160, blank=True)
+    tagline_en = models.CharField(max_length=160, blank=True)
+    business_type = models.CharField(
+        max_length=24, choices=BUSINESS_TYPES, default="general", db_index=True
+    )
+
     # Contact
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=32, blank=True)
@@ -57,8 +67,15 @@ class Store(BaseModel):
     logo = models.ImageField(upload_to="stores/logos/", null=True, blank=True)
     banner = models.ImageField(upload_to="stores/banners/", null=True, blank=True)
 
-    # Verification
+    accent_color = models.CharField(max_length=7, blank=True, validators=[hex_color_validator])
+
+    # Policies shown on the public store page
+    shipping_policy = models.TextField(blank=True)
+    return_policy = models.TextField(blank=True)
+
+    # Verification: the owner asks, a platform admin decides.
     is_verified = models.BooleanField(default=False)
+    verification_requested_at = models.DateTimeField(null=True, blank=True, editable=False)
     verified_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     # Localisation
@@ -66,6 +83,7 @@ class Store(BaseModel):
     language = models.CharField(max_length=10, default="en")
     timezone = models.CharField(max_length=64, default="UTC")
     country = models.CharField(max_length=2, blank=True)
+    city = models.CharField(max_length=80, blank=True)
 
     class Meta(BaseModel.Meta):
         verbose_name = "Store"
@@ -85,7 +103,10 @@ class Store(BaseModel):
     def mark_verified(self) -> None:
         self.is_verified = True
         self.verified_at = timezone.now()
-        self.save(update_fields=["is_verified", "verified_at", "updated_at"])
+        self.verification_requested_at = None
+        self.save(
+            update_fields=["is_verified", "verified_at", "verification_requested_at", "updated_at"]
+        )
 
 
 class StoreSettings(BaseModel):

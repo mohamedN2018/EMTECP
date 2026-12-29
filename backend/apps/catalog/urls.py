@@ -15,8 +15,14 @@ urlpatterns = [
     path(
         "categories/<uuid:category_id>/", views.CategoryDetailView.as_view(), name="category-detail"
     ),
+    path(
+        "categories/<uuid:category_id>/image/",
+        views.CategoryImageView.as_view(),
+        name="category-image",
+    ),
     path("brands/", views.BrandListCreateView.as_view(), name="brand-list"),
     path("brands/<uuid:brand_id>/", views.BrandDetailView.as_view(), name="brand-detail"),
+    path("products/import/", views.ProductImportView.as_view(), name="product-import"),
     path("products/", views.ProductListCreateView.as_view(), name="product-list"),
     path("products/<uuid:product_id>/", views.ProductDetailView.as_view(), name="product-detail"),
     path(

@@ -148,8 +148,19 @@ class PlatformStoreDetailView(BaseAPIView):
         if "status" in data:
             svc.update_store(store=store, data={"status": data["status"]})
         if "is_verified" in data:
-            store.is_verified = data["is_verified"]
-            store.save(update_fields=["is_verified", "updated_at"])
+            if data["is_verified"]:
+                store.mark_verified()
+            else:
+                store.is_verified = False
+                store.verified_at = store.verification_requested_at = None
+                store.save(
+                    update_fields=[
+                        "is_verified",
+                        "verified_at",
+                        "verification_requested_at",
+                        "updated_at",
+                    ]
+                )
         if "max_employees" in data:
             svc.update_settings(store=store, data={"max_employees": data["max_employees"]})
 

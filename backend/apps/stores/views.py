@@ -8,7 +8,7 @@ from __future__ import annotations
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -80,7 +80,7 @@ class StoreDetailView(StoreAccessMixin, BaseAPIView):
 class StoreTemplatesView(BaseAPIView):
     """Ready-made starting points for the store-creation wizard."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     @extend_schema(responses={200: OpenApiResponse()}, tags=["stores"])
     def get(self, request: Request) -> Response:
@@ -101,7 +101,7 @@ class StoreTemplatesView(BaseAPIView):
 class StoreSlugCheckView(BaseAPIView):
     """Is a store address free? Also turns an Arabic name into a suggestion."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     @extend_schema(responses={200: OpenApiResponse()}, tags=["stores"])
     def get(self, request: Request) -> Response:

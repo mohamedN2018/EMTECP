@@ -9,9 +9,10 @@ Writes route through :class:`CatalogService` and require manager/owner.
 from __future__ import annotations
 
 from django.db.models import Max
+from django.http import FileResponse
 from rest_framework import generics
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from apps.catalog.access import StoreContextMixin
 from apps.catalog.importer import ProductImportService
@@ -233,7 +234,7 @@ class ProductDetailView(
 
     def perform_destroy(self, instance):
         self.require_write()
-        instance.delete()
+        CatalogService().delete_product(instance=instance)
 
 
 class ProductImageView(StoreContextMixin, BaseAPIView):
@@ -538,6 +539,20 @@ class DownloadView(RequireStoreMixin, BaseAPIView):
             },
             message="Download authorized.",
         )
+
+
+class DownloadFileView(BaseAPIView):
+    """Stream a paid file from a signed, short-lived link (no login header needed)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def get(self, request, signed):
+        asset = DownloadService.open_signed(signed)
+        response = FileResponse(asset.file.open("rb"), as_attachment=True)
+        response["Content-Type"] = "application/octet-stream"
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 # --- Attributes & configurable products (staff) ----------------------------

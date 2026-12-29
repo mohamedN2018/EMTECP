@@ -70,12 +70,13 @@ urlpatterns = [
 # backend). For local S3-less deploys this is the simplest correct path.
 if settings.MEDIA_URL and not settings.USE_S3:
     from django.urls import re_path
-    from django.views.static import serve as _serve_media
+
+    from apps.core.media import serve_media
 
     urlpatterns += [
         re_path(
             rf"^{settings.MEDIA_URL.lstrip('/')}(?P<path>.*)$",
-            _serve_media,
+            serve_media,
             {"document_root": settings.MEDIA_ROOT},
         )
     ]

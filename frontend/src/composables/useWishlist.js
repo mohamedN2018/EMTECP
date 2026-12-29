@@ -33,7 +33,7 @@ export function useWishlist() {
       cart.setShopStore({
         id: product.store,
         slug: product.store_slug,
-        name: product.store_slug,
+        name: product.store_name || product.store_slug,
         currency: product.currency
       });
       let chosen = variant;

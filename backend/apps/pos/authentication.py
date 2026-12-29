@@ -42,6 +42,11 @@ class PosApiKeyAuthentication(authentication.BaseAuthentication):
         )
         if connection is None or not keys.verify_key(key, connection.api_key_hash):
             raise exceptions.AuthenticationFailed("Invalid POS API key.")
+        # A seller may pause the online store and keep selling at the counter, but a
+        # store that was deleted, closed or suspended by the platform is out.
+        store = connection.store
+        if store.is_deleted or store.is_locked_by_platform:
+            raise exceptions.AuthenticationFailed("This store is not active.")
         # Bind tenant context so store-scoped managers resolve to this store. The
         # principal is anonymous (a machine, not a human) — the connection travels
         # on request.auth / request.pos_connection, so POS-driven records carry no

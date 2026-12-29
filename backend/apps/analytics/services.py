@@ -5,11 +5,28 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Count, Sum
+from django.db.models.functions import Coalesce
 
 from apps.analytics.models import AnalyticsEvent
 from apps.core.services import BaseService, atomic
 
 _CENTS = Decimal("0.01")
+
+
+# The order's value in the store's currency (older orders have no ``base_total``).
+_VALUE = Coalesce("base_total", "total")
+
+
+def _refunded(orders) -> Decimal:
+    """Money given back on these orders, in the store's currency."""
+    from apps.returns.models import ReturnRequest, ReturnResolution, ReturnStatus
+
+    refunds = (
+        ReturnRequest.objects.filter(order__in=orders, status=ReturnStatus.REFUNDED)
+        .exclude(resolution=ReturnResolution.EXCHANGE)
+        .select_related("order")
+    )
+    return sum((r.order.to_base(r.refund_amount) for r in refunds), Decimal("0.00"))
 
 
 class AnalyticsService(BaseService):
@@ -34,15 +51,16 @@ class AnalyticsService(BaseService):
             for row in events.values("event_type").annotate(count=Count("id")).order_by()
         }
 
-        from apps.orders.models import Order, OrderStatus
+        from apps.orders.models import SOLD_STATUSES, Order
 
         orders = Order.objects.filter(store=store)
         if start is not None:
             orders = orders.filter(placed_at__gte=start)
         if end is not None:
             orders = orders.filter(placed_at__lte=end)
-        confirmed = orders.filter(status=OrderStatus.CONFIRMED)
-        revenue = confirmed.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
+        confirmed = orders.filter(status__in=SOLD_STATUSES)
+        revenue = confirmed.aggregate(sum=Sum(_VALUE))["sum"] or Decimal("0.00")
+        revenue -= _refunded(confirmed)
 
         return {
             "events": events_by_type,
@@ -65,7 +83,7 @@ class AnalyticsService(BaseService):
         from apps.catalog.models import Category, Product, ProductStatus
         from apps.fraud.models import FraudCheck
         from apps.inventory.models import StockItem
-        from apps.orders.models import Order, OrderItem, OrderStatus
+        from apps.orders.models import SOLD_STATUSES, Order, OrderItem, OrderStatus
         from apps.payouts.models import SellerAccount
         from apps.returns.models import ReturnRequest, ReturnStatus
         from apps.reviews.models import Review, ReviewStatus
@@ -74,9 +92,10 @@ class AnalyticsService(BaseService):
         by_status = {
             r["status"]: r["count"] for r in orders.values("status").annotate(count=Count("id"))
         }
-        confirmed = orders.filter(status=OrderStatus.CONFIRMED)
-        revenue = confirmed.aggregate(t=Sum("total"))["t"] or Decimal("0.00")
-        confirmed_count = by_status.get(OrderStatus.CONFIRMED, 0)
+        confirmed = orders.filter(status__in=SOLD_STATUSES)
+        revenue = confirmed.aggregate(sum=Sum(_VALUE))["sum"] or Decimal("0.00")
+        revenue -= _refunded(confirmed)
+        confirmed_count = confirmed.count()
         aov = (revenue / confirmed_count) if confirmed_count else Decimal("0.00")
 
         threshold = getattr(getattr(store, "settings", None), "low_stock_threshold", 0) or 0
@@ -108,7 +127,7 @@ class AnalyticsService(BaseService):
                 "revenue": str(t["revenue"] or Decimal("0.00")),
             }
             for t in (
-                OrderItem.objects.filter(store=store, order__status=OrderStatus.CONFIRMED)
+                OrderItem.objects.filter(store=store, order__status__in=SOLD_STATUSES)
                 .values("product_name")
                 .annotate(units=Sum("quantity"), revenue=Sum("line_total"))
                 .order_by("-units")[:5]
@@ -118,11 +137,11 @@ class AnalyticsService(BaseService):
         today = timezone.now().date()
         start = today - timedelta(days=13)
         daily = {
-            r["day"]: r["total"]
+            r["day"]: r["value"]
             for r in confirmed.filter(placed_at__date__gte=start)
             .annotate(day=TruncDate("placed_at"))
             .values("day")
-            .annotate(total=Sum("total"))
+            .annotate(value=Sum(_VALUE))
         }
         revenue_series = [
             {

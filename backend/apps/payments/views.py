@@ -8,11 +8,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.core.exceptions import NotFoundError
+from apps.core.exceptions import NotFoundError, PermissionDeniedError
 from apps.core.mixins import BaseAPIView, BaseGenericAPIView
 from apps.core.responses import APIResponse
 from apps.orders.models import Order
-from apps.payments.gateways import available_gateways
+from apps.payments.gateways import available_gateways, get_gateway
 from apps.payments.models import Payment
 from apps.payments.serializers import (
     CreatePaymentSerializer,
@@ -86,6 +86,10 @@ class PaymentCaptureView(PaymentDetailView):
     @extend_schema(request=None, responses=PaymentSerializer)
     def post(self, request: Request, payment_id) -> Response:
         payment = self._get_payment(request, payment_id)
+        if not get_gateway(payment.gateway).buyer_can_capture:
+            raise PermissionDeniedError(
+                "The store marks this payment as received.", code="not_buyer_capturable"
+            )
         payment = PaymentService().capture_payment(payment=payment)
         return APIResponse.success(PaymentSerializer(payment).data, message="Payment captured.")
 

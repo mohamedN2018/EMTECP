@@ -8,7 +8,7 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 
 # Initialise Django ASGI application early to populate the app registry before
 # importing anything that touches models / channel routing.

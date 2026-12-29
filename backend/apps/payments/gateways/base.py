@@ -31,6 +31,11 @@ class GatewayResult:
 class PaymentGateway(ABC):
     code: str = ""
     display_name: str = ""
+    # May the buyer settle it alone? Only when capturing really takes their money.
+    # Cash is marked as collected by the store, never by the buyer.
+    buyer_can_capture: bool = False
+    # Do refunds stay inside the store (as credit) instead of leaving it?
+    refunds_to_wallet: bool = False
 
     @abstractmethod
     def initiate(self, *, payment: Payment) -> GatewayResult:

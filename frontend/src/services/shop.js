@@ -57,6 +57,7 @@ export const shop = {
 
   // Digital downloads (buyer, store-scoped)
   downloads: (headers) => http.get('/downloads/', { headers }),
+  download: (headers, token) => http.get(`/downloads/${token}/`, { headers }),
 
   // Referrals (buyer, store-scoped)
   referralStats: (headers) => http.get('/rewards/referrals/code/', { headers }),

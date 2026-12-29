@@ -1,25 +1,19 @@
 <script setup>
 import { computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { X, Plus, Minus, Trash2, ShoppingBag, Check, ArrowRight, Truck } from 'lucide-vue-next';
+import { X, Plus, Minus, Trash2, ShoppingBag, Check, ArrowRight } from 'lucide-vue-next';
 import { useCartStore } from '@/stores/cart';
-import { productImage, onImgError } from '@/utils/media';
+import { productImage, onImgError, money } from '@/utils/media';
 
 const route = useRoute();
 const router = useRouter();
 const cart = useCartStore();
 
-// Free-shipping qualifier threshold (Amazon-style progress hint).
-const FREE_SHIP_THRESHOLD = 500;
 
 const open = computed(() => cart.drawerOpen);
 const data = computed(() => cart.cart);
 const items = computed(() => data.value?.items || []);
 const currency = computed(() => cart.shopStore?.currency || '');
-const subtotal = computed(() => Number(data.value?.subtotal || 0));
-const remaining = computed(() => Math.max(0, FREE_SHIP_THRESHOLD - subtotal.value));
-const qualifies = computed(() => subtotal.value >= FREE_SHIP_THRESHOLD && subtotal.value > 0);
-const progress = computed(() => Math.min(100, subtotal.value ? (subtotal.value / FREE_SHIP_THRESHOLD) * 100 : 0));
 
 const close = () => cart.closeDrawer();
 const goCart = () => {
@@ -65,8 +59,8 @@ onBeforeUnmount(() => {
     </Transition>
 
     <aside
-      class="fixed inset-y-0 end-0 z-[70] flex w-full max-w-[400px] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out dark:bg-slate-900"
-      :class="open ? 'translate-x-0' : 'pointer-events-none translate-x-full rtl:-translate-x-full'"
+      class="fixed inset-y-0 end-0 z-[70] flex w-full max-w-[400px] flex-col bg-white transition-[transform,visibility] duration-300 ease-out dark:bg-slate-900"
+      :class="open ? 'translate-x-0 shadow-2xl' : 'pointer-events-none invisible translate-x-full rtl:-translate-x-full'"
       :aria-hidden="!open"
       role="dialog"
       aria-modal="true"
@@ -95,18 +89,6 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <!-- Free shipping progress -->
-        <div class="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <p class="flex items-center gap-2 text-sm font-medium" :class="qualifies ? 'text-emerald-600' : 'text-ink'">
-            <Truck class="h-4 w-4 shrink-0" />
-            <span v-if="qualifies">{{ $t('flyout.freeShipDone') }}</span>
-            <span v-else>{{ $t('flyout.freeShipRemain', { amount: `${remaining.toFixed(0)} ${currency}` }) }}</span>
-          </p>
-          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div class="h-full rounded-full bg-emerald-500 transition-all duration-500" :style="{ width: `${progress}%` }"></div>
-          </div>
-        </div>
-
         <!-- Items -->
         <div class="ewc-scroll flex-1 overflow-y-auto px-4 py-3">
           <div v-for="item in items" :key="item.id" class="flex gap-3 border-b border-slate-50 py-3 last:border-0 dark:border-slate-800/60">
@@ -126,7 +108,7 @@ onBeforeUnmount(() => {
                   <span class="w-8 text-center text-sm font-semibold">{{ item.quantity }}</span>
                   <button class="grid h-7 w-7 place-items-center text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" @click="updateQty(item, item.quantity + 1)"><Plus class="h-3 w-3" /></button>
                 </div>
-                <span class="text-sm font-bold text-ink">{{ item.line_total }} {{ currency }}</span>
+                <span class="text-sm font-bold text-ink">{{ money(item.line_total, currency) }}</span>
               </div>
             </div>
           </div>
@@ -136,7 +118,7 @@ onBeforeUnmount(() => {
         <div class="border-t border-slate-100 px-5 py-4 dark:border-slate-800">
           <div class="mb-3 flex items-center justify-between">
             <span class="text-sm text-muted">{{ $t('flyout.subtotal') }} · {{ data.item_count }} {{ data.item_count === 1 ? $t('flyout.item') : $t('flyout.items') }}</span>
-            <span class="font-heading text-xl font-bold text-ink">{{ data.subtotal }} {{ currency }}</span>
+            <span class="font-heading text-xl font-bold text-ink">{{ money(data.subtotal, currency) }}</span>
           </div>
           <button class="btn btn-primary btn-lg w-full" @click="goCheckout">{{ $t('flyout.checkout') }} <ArrowRight class="h-4 w-4 rtl:rotate-180" /></button>
           <button class="btn btn-outline btn-sm mt-2 w-full" @click="goCart">{{ $t('flyout.viewCart') }}</button>

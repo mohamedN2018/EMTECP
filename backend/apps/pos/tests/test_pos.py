@@ -280,3 +280,36 @@ def test_order_status_unknown_order_and_bad_key(store_client, make_store):
         HTTP_X_POS_KEY="pos_wrong",
     )
     assert r401.status_code == 401
+
+
+def test_key_stops_working_when_the_platform_suspends_the_store(make_store):
+    from apps.pos.services import PosService
+    from apps.stores.services import StoreService
+
+    store, _owner = make_store()
+    _connection, key = PosService().create_connection(store=store)
+    assert APIClient().get(STOCK_URL, HTTP_X_POS_KEY=key).status_code == 200
+    StoreService().set_platform_status(store=store, status="suspended")
+    assert APIClient().get(STOCK_URL, HTTP_X_POS_KEY=key).status_code == 401
+
+
+def test_supplier_picture_must_really_be_a_picture(make_store, make_variant, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from apps.pos import services
+
+    store, _owner = make_store()
+    product = make_variant(store, sku="PIC")[0]
+    reply = io.BytesIO(b"<script>alert(1)</script>")
+    monkeypatch.setattr(services, "is_public_url", lambda url: True)
+    monkeypatch.setattr(services, "open_public_url", lambda *a, **k: reply)
+    services.PosSupplierService()._maybe_set_image(product, "https://x.test/a.html")
+    assert not product.image
+
+    reply = io.BytesIO()
+    Image.new("RGB", (40, 40)).save(reply, "PNG")
+    reply.seek(0)
+    services.PosSupplierService()._maybe_set_image(product, "https://x.test/a.html")
+    assert product.image.name.endswith(".webp")

@@ -30,10 +30,10 @@ def _create_return(client, order, qty=1):
     )
 
 
-def test_create_return(make_store, make_user, make_variant, confirmed_order):
+def test_create_return(make_store, make_user, make_variant, delivered_order):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=2)
+    client, order = delivered_order(store, make_user(), variant, qty=2)
     resp = _create_return(client, order, qty=1)
     assert resp.status_code == 201
     data = resp.json()["data"]
@@ -41,7 +41,7 @@ def test_create_return(make_store, make_user, make_variant, confirmed_order):
     assert data["refund_amount"] == "50.00"
 
 
-def test_cannot_return_unconfirmed_order(make_store, make_user, make_variant, store_client):
+def test_cannot_return_unpaid_order(make_store, make_user, make_variant, store_client):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
     buyer = make_user()
@@ -55,22 +55,22 @@ def test_cannot_return_unconfirmed_order(make_store, make_user, make_variant, st
     assert resp.json()["error_code"] == "order_not_returnable"
 
 
-def test_return_quantity_guard(make_store, make_user, make_variant, confirmed_order):
+def test_return_quantity_guard(make_store, make_user, make_variant, delivered_order):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=2)
+    client, order = delivered_order(store, make_user(), variant, qty=2)
     resp = _create_return(client, order, qty=5)  # only 2 ordered
     assert resp.status_code == 422
     assert resp.json()["error_code"] == "invalid_return_quantity"
 
 
 def test_approve_and_refund_credits_wallet_and_restocks(
-    make_store, make_user, make_variant, confirmed_order, store_client
+    make_store, make_user, make_variant, delivered_order, store_client
 ):
     store, owner = make_store()
     variant = make_variant(store, price="50.00", stock=10)
     buyer = make_user()
-    client, order = confirmed_order(store, buyer, variant, qty=2)  # stock 10 -> 8
+    client, order = delivered_order(store, buyer, variant, qty=2)  # stock 10 -> 8
     rma = _create_return(client, order, qty=1).json()["data"]
 
     staff = store_client(owner, store)
@@ -86,11 +86,11 @@ def test_approve_and_refund_credits_wallet_and_restocks(
 
 
 def test_refund_requires_approval(
-    make_store, make_user, make_variant, confirmed_order, store_client
+    make_store, make_user, make_variant, delivered_order, store_client
 ):
     store, owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=2)
+    client, order = delivered_order(store, make_user(), variant, qty=2)
     rma = _create_return(client, order, qty=1).json()["data"]
     resp = store_client(owner, store).post(
         reverse("v1:returns:refund", kwargs={"return_id": rma["id"]})
@@ -99,11 +99,11 @@ def test_refund_requires_approval(
     assert resp.json()["error_code"] == "not_refundable"
 
 
-def test_reject_frees_quantity(make_store, make_user, make_variant, confirmed_order, store_client):
+def test_reject_frees_quantity(make_store, make_user, make_variant, delivered_order, store_client):
     store, owner = make_store()
     variant = make_variant(store, price="50.00")
     buyer = make_user()
-    client, order = confirmed_order(store, buyer, variant, qty=2)
+    client, order = delivered_order(store, buyer, variant, qty=2)
     rma = _create_return(client, order, qty=2).json()["data"]
 
     store_client(owner, store).post(reverse("v1:returns:reject", kwargs={"return_id": rma["id"]}))
@@ -112,10 +112,10 @@ def test_reject_frees_quantity(make_store, make_user, make_variant, confirmed_or
     assert again.status_code == 201
 
 
-def test_buyer_can_cancel(make_store, make_user, make_variant, confirmed_order):
+def test_buyer_can_cancel(make_store, make_user, make_variant, delivered_order):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=1)
+    client, order = delivered_order(store, make_user(), variant, qty=1)
     rma = _create_return(client, order, qty=1).json()["data"]
     resp = client.post(reverse("v1:returns:cancel", kwargs={"return_id": rma["id"]}))
     assert resp.status_code == 200
@@ -123,11 +123,11 @@ def test_buyer_can_cancel(make_store, make_user, make_variant, confirmed_order):
 
 
 def test_employee_cannot_approve(
-    make_store, make_user, make_variant, confirmed_order, store_client, add_member
+    make_store, make_user, make_variant, delivered_order, store_client, add_member
 ):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=1)
+    client, order = delivered_order(store, make_user(), variant, qty=1)
     rma = _create_return(client, order, qty=1).json()["data"]
     employee = make_user()
     add_member(store, employee, StoreRole.EMPLOYEE)
@@ -138,11 +138,11 @@ def test_employee_cannot_approve(
 
 
 def test_returns_scoped_to_buyer(
-    make_store, make_user, make_variant, confirmed_order, store_client
+    make_store, make_user, make_variant, delivered_order, store_client
 ):
     store, _owner = make_store()
     variant = make_variant(store, price="50.00")
-    client, order = confirmed_order(store, make_user(), variant, qty=1)
+    client, order = delivered_order(store, make_user(), variant, qty=1)
     _create_return(client, order, qty=1)
     other = store_client(make_user(), store)
     assert other.get(RETURNS).json()["meta"]["pagination"]["count"] == 0

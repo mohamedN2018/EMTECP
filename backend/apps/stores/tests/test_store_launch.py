@@ -13,7 +13,7 @@ from apps.catalog.models import Category, ProductStatus
 from apps.catalog.services import CatalogService
 from apps.shipping.models import ShippingMethod
 from apps.stores.models import Store, StoreRole, StoreStatus
-from apps.stores.services import MembershipService
+from apps.stores.services import MembershipService, StoreService
 
 pytestmark = pytest.mark.django_db
 URL = "/api/v1/stores/"
@@ -174,3 +174,40 @@ def test_verification_is_requested_by_owner_and_granted_by_admin(make_store, mak
     assert store.is_verified is True
     assert store.verified_at is not None
     assert store.verification_requested_at is None
+
+
+def test_seller_can_pause_but_not_lift_a_platform_suspension(make_store, make_user, client_for):
+    store, owner = make_store()
+    Store.objects.filter(id=store.id).update(status=StoreStatus.ACTIVE)
+    url = f"{URL}{store.id}/"
+    seller = client_for(owner)
+    assert seller.patch(url, {"status": "suspended"}, format="json").status_code == 200
+    assert seller.patch(url, {"status": "active"}, format="json").status_code == 200
+
+    store.refresh_from_db()
+    StoreService().set_platform_status(store=store, status=StoreStatus.SUSPENDED)
+    refused = seller.patch(url, {"status": "active"}, format="json")
+    assert refused.status_code == 403
+    assert refused.json()["error_code"] == "store_locked"
+
+
+def test_draft_store_opens_only_through_the_checklist(make_store, client_for):
+    store, owner = make_store()
+    res = client_for(owner).patch(f"{URL}{store.id}/", {"status": "active"}, format="json")
+    assert res.status_code == 400
+    store.refresh_from_db()
+    assert store.status == StoreStatus.DRAFT
+
+
+def test_removed_member_can_be_added_again(make_store, make_user):
+    store, owner = make_store()
+    service, user = MembershipService(), make_user()
+    invite = {
+        "store": store,
+        "email": user.email,
+        "role": StoreRole.EMPLOYEE,
+        "invited_by": owner,
+    }
+    service.add_member(**invite).delete()
+    service.add_member(**invite)
+    assert store.memberships.filter(user=user, is_active=True).count() == 1

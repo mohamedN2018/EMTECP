@@ -60,6 +60,7 @@ def test_retrieve_requires_membership(client_for, make_store, make_user):
 
 def test_owner_can_update_store(client_for, make_store):
     store, owner = make_store()
+    Store.objects.filter(id=store.id).update(status="suspended")  # paused by the owner
     resp = client_for(owner).patch(
         _detail(store.id), {"description": "Now with stuff", "status": "active"}, format="json"
     )

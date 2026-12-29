@@ -20,10 +20,17 @@ class UserRepository(BaseRepository[User]):
     model = User
 
     def get_by_email(self, email: str) -> User | None:
-        return self.get_or_none(email=User.objects.normalize_email(email))
+        # Exact first: accounts created before addresses were lower-cased may
+        # differ from another one only by case.
+        email = (email or "").strip()
+        return (
+            User.objects.filter(email=email).first()
+            or User.objects.filter(email__iexact=email).order_by("created_at").first()
+        )
 
     def email_exists(self, email: str) -> bool:
-        return self.exists(email=User.objects.normalize_email(email))
+        # Deleted accounts count: their address is still unique in the database.
+        return User.all_objects.filter(email__iexact=(email or "").strip()).exists()
 
     def create_user(self, *, email: str, password: str, **extra) -> User:
         # Routes through the manager so the password is hashed correctly.

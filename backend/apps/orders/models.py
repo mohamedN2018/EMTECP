@@ -12,7 +12,7 @@ lifecycle; payments, fulfilment, refunds and a richer timeline come later.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import models
@@ -107,6 +107,17 @@ FULFILLMENT_NEXT = {
 }
 
 
+# Orders that count as a sale, and those the store can still call off.
+SOLD_STATUSES = (
+    OrderStatus.CONFIRMED,
+    OrderStatus.PROCESSING,
+    OrderStatus.SHIPPED,
+    OrderStatus.OUT_FOR_DELIVERY,
+    OrderStatus.DELIVERED,
+)
+STAFF_CANCELLABLE = (OrderStatus.PENDING, *SOLD_STATUSES[:-1])
+
+
 class Order(TenantOwnedModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="orders"
@@ -121,6 +132,12 @@ class Order(TenantOwnedModel):
     tax_total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     shipping_total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # ``total`` in the store's own currency, for wallets, payouts and reports.
+    base_total = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True, editable=False
+    )
+    # When the money was received (payment captured, or delivered for cash).
+    settled_at = models.DateTimeField(null=True, blank=True, editable=False)
     coupon_code = models.CharField(max_length=64, blank=True)
     shipping_method = models.CharField(max_length=120, blank=True)
     carrier = models.CharField(max_length=120, blank=True)  # shipping company
@@ -148,6 +165,17 @@ class Order(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.number
+
+    def to_base(self, amount) -> Decimal:
+        """Convert an amount in the order's currency to the store's currency."""
+        amount = Decimal(amount)
+        if self.base_total is not None and self.total and self.base_total != self.total:
+            amount = amount * self.base_total / self.total
+        return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @property
+    def is_returnable(self) -> bool:
+        return self.settled_at is not None and self.status != OrderStatus.CANCELLED
 
 
 class OrderItem(TenantOwnedModel):

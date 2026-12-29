@@ -382,7 +382,7 @@ def test_superuser_manages_any_store_as_owner(client_for, make_store, superadmin
     assert admin.get(members_url).status_code == 200
 
     detail = reverse("v1:stores:store-detail", kwargs={"store_id": store.id})
-    assert admin.patch(detail, {"status": "active"}, format="json").status_code == 200
+    assert admin.patch(detail, {"description": "x"}, format="json").status_code == 200
 
 
 def test_superuser_reads_store_scoped_catalog(client_for, make_store, superadmin):

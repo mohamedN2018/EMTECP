@@ -11,6 +11,9 @@ import itertools
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
+from django.core import signing
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -90,6 +93,13 @@ class CatalogService(BaseService):
         return instance
 
     # --- Variant ---
+    @atomic
+    def delete_product(self, *, instance: Product) -> None:
+        """Delete a product with its variants, so their SKUs can be used again."""
+        for variant in ProductVariant.all_objects.filter(product=instance, is_deleted=False):
+            variant.delete()
+        instance.delete()
+
     @atomic
     def create_variant(self, *, store, product: Product, data: dict) -> ProductVariant:
         repo = ProductVariantRepository()
@@ -335,6 +345,11 @@ class DigitalFulfillmentService(BaseService):
         )
 
 
+# A download link works for ten minutes: enough to start it, useless to share.
+_SALT = "catalog.download"
+_LINK_SECONDS = 600
+
+
 class DownloadService(BaseService):
     """Buyer-side download access enforcing per-grant limits/expiry."""
 
@@ -359,7 +374,25 @@ class DownloadService(BaseService):
         locked.download_count += 1
         locked.save(update_fields=["download_count", "updated_at"])
         asset = locked.digital_asset
-        return asset.download_url if asset else ""
+        if asset is None:
+            return ""
+        if asset.file and not settings.USE_S3:
+            return reverse(
+                "v1:downloads:file", kwargs={"signed": signing.dumps(str(asset.id), salt=_SALT)}
+            )
+        return asset.download_url
+
+    @staticmethod
+    def open_signed(signed: str) -> DigitalAsset:
+        """The asset behind a link from :meth:`consume`; valid for a few minutes."""
+        try:
+            asset_id = signing.loads(signed, salt=_SALT, max_age=_LINK_SECONDS)
+        except signing.BadSignature as exc:
+            raise NotFoundError("This download link has expired.") from exc
+        asset = DigitalAsset.all_objects.filter(id=asset_id, is_deleted=False).first()
+        if asset is None or not asset.file:
+            raise NotFoundError("Download not found.")
+        return asset
 
 
 class AttributeService(BaseService):

@@ -22,7 +22,7 @@ def _cfg() -> dict:
 
 def _high_value(order, cfg) -> tuple[int, str | None]:
     threshold = Decimal(str(cfg.get("HIGH_VALUE_THRESHOLD", "0")))
-    if threshold > 0 and order.total >= threshold:
+    if threshold > 0 and order.to_base(order.total) >= threshold:
         return int(
             cfg.get("HIGH_VALUE_SCORE", 40)
         ), f"High order value ({order.total} >= {threshold})"

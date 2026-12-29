@@ -18,8 +18,9 @@ def get_client_ip(request) -> str | None:
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
     if forwarded and trusted > 0:
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-        if len(parts) >= trusted:
-            return parts[-trusted]
+        if parts:
+            # Fewer entries than proxies: the request skipped one of them.
+            return parts[-min(trusted, len(parts))]
     return request.META.get("REMOTE_ADDR")
 
 

@@ -245,6 +245,7 @@ class Command(BaseCommand):
         from apps.orders.models import Order
         from apps.orders.services import CartService, CheckoutService
         from apps.payments.services import PaymentService
+        from apps.shipping.models import ShippingMethod
 
         variants = list(
             ProductVariant.objects.filter(product__store=store, is_active=True).order_by(
@@ -263,12 +264,13 @@ class Command(BaseCommand):
             [(0, 2), (4, 1)],
             [(2, 1), (3, 2)],
         ]
+        method = ShippingMethod.objects.filter(store=store, is_active=True).first()
         placed = []
         for basket in baskets:
             for index, quantity in basket:
                 variant = variants[index % len(variants)]
                 cart.add_item(store=store, user=buyer, variant_id=variant.id, quantity=quantity)
-            placed.append(checkout.checkout(store=store, user=buyer))
+            placed.append(checkout.checkout(store=store, user=buyer, shipping_method_id=method.id))
 
         # Four paid (capturing confirms the order), one cancelled, one pending.
         for order in placed[:4]:

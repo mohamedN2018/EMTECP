@@ -18,8 +18,8 @@ from apps.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
-from apps.core.services import BaseService, atomic
-from apps.orders.models import Order, OrderStatus
+from apps.core.services import BaseService, atomic, lock_row
+from apps.orders.models import Order
 from apps.returns.models import (
     ACTIVE_RETURN_STATUSES,
     ReturnItem,
@@ -72,9 +72,11 @@ class ReturnService(BaseService):
         order = Order.objects.filter(id=order_id, user=user).prefetch_related("items").first()
         if order is None:
             raise NotFoundError("Order not found.")
-        if order.status != OrderStatus.CONFIRMED:
+        lock_row(order)
+        if not order.is_returnable:
             raise BusinessRuleError(
-                "Only confirmed orders can be returned.", code="order_not_returnable"
+                "An order can be returned after it is delivered or paid.",
+                code="order_not_returnable",
             )
         if not items:
             raise ValidationError("Select at least one item to return.", code="no_items")
@@ -88,7 +90,7 @@ class ReturnService(BaseService):
             status=ReturnStatus.REQUESTED,
         )
         order_items = {str(oi.id): oi for oi in order.items.all()}
-        total = Decimal("0.00")
+        goods = Decimal("0.00")
         for entry in items:
             order_item = order_items.get(str(entry["order_item_id"]))
             if order_item is None:
@@ -110,14 +112,33 @@ class ReturnService(BaseService):
                 quantity=quantity,
                 reason=entry.get("reason", ""),
             )
-            total += order_item.unit_price * quantity
+            goods += order_item.unit_price * quantity
 
-        rma.refund_amount = _money(total)
+        rma.refund_amount = self._refund_due(order=order, goods=goods, exclude=rma)
         rma.save(update_fields=["refund_amount", "updated_at"])
         return rma
 
+    @staticmethod
+    def _refund_due(*, order, goods: Decimal, exclude: ReturnRequest) -> Decimal:
+        """What the buyer actually paid for these goods.
+
+        Their share of the total without shipping, so discounts and tax are in it.
+        All returns of an order together never exceed what was paid.
+        """
+        paid = order.total - order.shipping_total
+        if order.subtotal <= 0 or paid <= 0:
+            return Decimal("0.00")
+        earlier = (
+            ReturnRequest.objects.filter(order=order, status__in=ACTIVE_RETURN_STATUSES)
+            .exclude(pk=exclude.pk)
+            .aggregate(total=Sum("refund_amount"))["total"]
+            or 0
+        )
+        return max(min(_money(paid * goods / order.subtotal), paid - earlier), Decimal("0.00"))
+
     @atomic
     def cancel(self, *, rma: ReturnRequest) -> ReturnRequest:
+        lock_row(rma)
         if rma.status != ReturnStatus.REQUESTED:
             raise ConflictError("Only a requested return can be cancelled.", code="not_cancellable")
         rma.status = ReturnStatus.CANCELLED
@@ -127,6 +148,7 @@ class ReturnService(BaseService):
     # --- Staff actions ---
     @atomic
     def approve(self, *, rma: ReturnRequest) -> ReturnRequest:
+        lock_row(rma)
         if rma.status != ReturnStatus.REQUESTED:
             raise ConflictError("Only a requested return can be approved.", code="not_approvable")
         rma.status = ReturnStatus.APPROVED
@@ -135,6 +157,7 @@ class ReturnService(BaseService):
 
     @atomic
     def reject(self, *, rma: ReturnRequest, reason: str = "") -> ReturnRequest:
+        lock_row(rma)
         if rma.status != ReturnStatus.REQUESTED:
             raise ConflictError("Only a requested return can be rejected.", code="not_rejectable")
         rma.status = ReturnStatus.REJECTED
@@ -145,12 +168,14 @@ class ReturnService(BaseService):
 
     @atomic
     def refund(self, *, rma: ReturnRequest) -> ReturnRequest:
+        lock_row(rma)
         if rma.status != ReturnStatus.APPROVED:
             raise ConflictError(
                 "The return must be approved before it can be refunded.", code="not_refundable"
             )
         self._restock(rma)
-        if rma.refund_amount > 0:
+        # An exchange sends a replacement instead of money.
+        if rma.refund_amount > 0 and rma.resolution != ReturnResolution.EXCHANGE:
             rma.refund_reference = self._issue_refund(rma)
         rma.status = ReturnStatus.REFUNDED
         rma.processed_at = timezone.now()
@@ -161,47 +186,29 @@ class ReturnService(BaseService):
         """Refund to the original gateway when possible, else to store credit.
 
         A buyer who chose ``STORE_CREDIT`` is always credited to their wallet.
-        Otherwise the original captured payment's gateway is tried first; if there
-        is none, or it cannot refund, the amount falls back to wallet credit.
         """
-        if rma.resolution != ReturnResolution.STORE_CREDIT:
-            reference = self._gateway_refund(rma)
-            if reference is not None:
-                return reference
-        self._wallet_refund(rma)
-        return "wallet"
-
-    def _gateway_refund(self, rma: ReturnRequest) -> str | None:
-        from apps.payments.exceptions import PaymentError
         from apps.payments.models import Payment, PaymentStatus
         from apps.payments.services import PaymentService
 
-        payment = (
-            Payment.objects.filter(store=rma.store, order=rma.order, status=PaymentStatus.CAPTURED)
-            .order_by("-created_at")
-            .first()
+        service = PaymentService()
+        if rma.resolution != ReturnResolution.STORE_CREDIT:
+            payment = (
+                Payment.objects.filter(
+                    store=rma.store, order=rma.order, status=PaymentStatus.CAPTURED
+                )
+                .order_by("-created_at")
+                .first()
+            )
+            left = payment.amount - payment.refunded_amount if payment else 0
+            if left >= rma.refund_amount:
+                return service.refund_or_credit(payment=payment, amount=rma.refund_amount)
+        service.credit_wallet(
+            order=rma.order, amount=rma.refund_amount, reference=f"return:{rma.id}"
         )
-        if payment is None:
-            return None
-        try:
-            PaymentService().refund_payment(payment=payment, amount=rma.refund_amount)
-        except PaymentError:
-            return None  # gateway can't refund -> caller falls back to store credit
-        return f"gateway:{payment.gateway}"
-
-    def _wallet_refund(self, rma: ReturnRequest) -> None:
-        from apps.rewards.services import WalletService
-
-        WalletService().credit(
-            store=rma.store,
-            user=rma.user,
-            amount=rma.refund_amount,
-            reason="refund",
-            reference=f"return:{rma.id}",
-        )
+        return "wallet"
 
     def _restock(self, rma: ReturnRequest) -> None:
-        from apps.catalog.models import ProductType
+        from apps.catalog.models import COMPOSITE_KINDS, ProductType
         from apps.inventory.models import Warehouse
         from apps.inventory.services import InventoryService
 
@@ -214,11 +221,21 @@ class ReturnService(BaseService):
         for item in rma.items.select_related("variant__product"):
             if item.variant.product.product_type == ProductType.DIGITAL:
                 continue
-            inventory.receive(
-                store=rma.store,
-                variant=item.variant,
-                warehouse=warehouse,
-                quantity=item.quantity,
-                reference=f"return:{rma.id}",
-                note="RMA restock",
-            )
+            lines = [(item.variant, item.quantity)]
+            if item.variant.product.kind in COMPOSITE_KINDS:
+                # A bundle has no stock of its own: its parts go back on the shelf.
+                lines = [
+                    (part.component_variant, part.quantity * item.quantity)
+                    for part in item.variant.product.components.filter(
+                        is_optional=False
+                    ).select_related("component_variant")
+                ]
+            for variant, quantity in lines:
+                inventory.receive(
+                    store=rma.store,
+                    variant=variant,
+                    warehouse=warehouse,
+                    quantity=quantity,
+                    reference=f"return:{rma.id}",
+                    note="RMA restock",
+                )

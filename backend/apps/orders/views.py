@@ -204,7 +204,7 @@ class OrderConfirmView(OrderDetailView):
     @extend_schema(request=None, responses=OrderSerializer)
     def post(self, request: Request, order_id) -> Response:
         order = self._get_order(request, order_id)
-        order = CheckoutService().confirm_order(order=order)
+        order = CheckoutService().confirm_order(order=order, by_buyer=True)
         return APIResponse.success(OrderSerializer(order).data, message="Order confirmed.")
 
 
@@ -265,7 +265,7 @@ class OrderManageCancelView(OrderManageDetailView):
     @extend_schema(request=None, responses=OrderSerializer)
     def post(self, request: Request, order_id) -> Response:
         self.require_write()
-        order = CheckoutService().cancel_order(order=self._get_order(order_id))
+        order = CheckoutService().cancel_order(order=self._get_order(order_id), by_staff=True)
         return APIResponse.success(OrderSerializer(order).data, message="Order cancelled.")
 
 

@@ -16,6 +16,8 @@ from apps.payments.models import PaymentStatus
 class StoreCreditGateway(PaymentGateway):
     code = "store_credit"
     display_name = "Store credit (wallet)"
+    buyer_can_capture = True
+    refunds_to_wallet = True
 
     def initiate(self, *, payment) -> GatewayResult:
         return GatewayResult(status=PaymentStatus.PROCESSING)
@@ -23,11 +25,26 @@ class StoreCreditGateway(PaymentGateway):
     def capture(self, *, payment, **kwargs) -> GatewayResult:
         from apps.rewards.services import WalletService
 
-        WalletService().debit(
+        # The wallet is in the store's currency, whatever the order was placed in.
+        amount = payment.order.to_base(payment.amount)
+        if amount > 0:
+            WalletService().debit(
+                store=payment.store,
+                user=payment.user,
+                amount=amount,
+                reason="order_payment",
+                reference=f"order:{payment.order_id}",
+            )
+        return GatewayResult(status=PaymentStatus.CAPTURED, transaction_id=f"wallet-{payment.id}")
+
+    def refund(self, *, payment, amount) -> GatewayResult:
+        from apps.rewards.services import WalletService
+
+        WalletService().credit(
             store=payment.store,
             user=payment.user,
-            amount=payment.amount,
-            reason="order_payment",
+            amount=payment.order.to_base(amount),
+            reason="refund",
             reference=f"order:{payment.order_id}",
         )
-        return GatewayResult(status=PaymentStatus.CAPTURED, transaction_id=f"wallet-{payment.id}")
+        return GatewayResult(status=PaymentStatus.REFUNDED)

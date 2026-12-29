@@ -12,7 +12,7 @@ from apps.payouts.models import SellerAccount
 from apps.payouts.services import PayoutService
 from apps.stores.models import StoreRole
 
-from .conftest import place_and_confirm
+from .conftest import place_and_deliver
 
 pytestmark = pytest.mark.django_db
 
@@ -22,10 +22,10 @@ LEDGER = reverse("v1:payouts:ledger")
 PAYOUTS = reverse("v1:payouts:list")
 
 
-def test_earning_credited_on_confirm(make_store, make_user, make_variant, store_client):
+def test_earning_credited_on_delivery(make_store, make_user, make_variant, store_client):
     store, owner = make_store()
     variant = make_variant(store, price="50.00")
-    place_and_confirm(store_client(make_user(), store), variant, qty=2)  # total 100
+    place_and_deliver(store_client(make_user(), store), variant, qty=2)  # total 100
     account = store_client(owner, store).get(ACCOUNT).json()["data"]
     assert account["balance"] == "100.00"
     assert account["commission_rate"] == "0.00"
@@ -37,7 +37,7 @@ def test_commission_is_deducted(make_store, make_user, make_superuser, make_vari
     # Commission is a platform control — only a super-admin may set it.
     store_client(make_superuser(), store).put(COMMISSION, {"rate": "10"}, format="json")
     variant = make_variant(store, price="50.00")
-    place_and_confirm(store_client(make_user(), store), variant, qty=2)  # gross 100
+    place_and_deliver(store_client(make_user(), store), variant, qty=2)  # gross 100
 
     assert owner_client.get(ACCOUNT).json()["data"]["balance"] == "90.00"
     earning = next(
@@ -49,7 +49,7 @@ def test_commission_is_deducted(make_store, make_user, make_superuser, make_vari
 
 def test_request_payout_debits_balance(make_store, make_user, make_variant, store_client):
     store, owner = make_store()
-    place_and_confirm(store_client(make_user(), store), make_variant(store, price="50.00"), qty=2)
+    place_and_deliver(store_client(make_user(), store), make_variant(store, price="50.00"), qty=2)
     owner_client = store_client(owner, store)
     resp = owner_client.post(PAYOUTS, {"amount": "60"}, format="json")
     assert resp.status_code == 201
@@ -66,7 +66,7 @@ def test_payout_insufficient_balance(make_store, make_user, store_client):
 
 def test_mark_payout_paid(make_store, make_user, make_superuser, make_variant, store_client):
     store, owner = make_store()
-    place_and_confirm(store_client(make_user(), store), make_variant(store, price="50.00"), qty=2)
+    place_and_deliver(store_client(make_user(), store), make_variant(store, price="50.00"), qty=2)
     owner_client = store_client(owner, store)
     payout = owner_client.post(PAYOUTS, {"amount": "50"}, format="json").json()["data"]
     mark_paid = reverse("v1:payouts:mark-paid", kwargs={"payout_id": payout["id"]})
@@ -79,7 +79,7 @@ def test_mark_payout_paid(make_store, make_user, make_superuser, make_variant, s
 
 def test_earning_is_idempotent(make_store, make_user, make_variant, store_client):
     store, _owner = make_store()
-    order_data = place_and_confirm(
+    order_data = place_and_deliver(
         store_client(make_user(), store), make_variant(store, price="50.00"), qty=2
     )
     order = Order.objects.get(id=order_data["id"])

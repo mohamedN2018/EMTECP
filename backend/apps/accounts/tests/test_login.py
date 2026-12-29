@@ -55,3 +55,10 @@ def test_login_inactive_blocked(api_client, make_user):
     resp = api_client.post(LOGIN_URL, {"email": user.email, "password": PASSWORD}, format="json")
     assert resp.status_code == 401
     assert resp.json()["error_code"] == "account_inactive"
+
+
+def test_email_case_does_not_matter(api_client, make_user):
+    make_user(email="Sara@Example.com")
+    for typed in ("sara@example.com", "SARA@example.com "):
+        res = api_client.post(LOGIN_URL, {"email": typed, "password": PASSWORD}, format="json")
+        assert res.status_code == 200, res.json()

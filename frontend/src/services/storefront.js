@@ -2,6 +2,7 @@ import http from './http';
 
 // Public marketplace browsing (AllowAny). Cross-store, no auth or store header.
 export const storefront = {
+  home: () => http.get('/storefront/home/'),
   stores: (params) => http.get('/storefront/stores/', { params }),
   store: (slug) => http.get(`/storefront/stores/${slug}/`),
   storeProducts: (slug, params) => http.get(`/storefront/stores/${slug}/products/`, { params }),

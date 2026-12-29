@@ -84,7 +84,9 @@ class CartSerializer(serializers.ModelSerializer):
 
             service = PromotionService()
             coupon = service.find_active(store=store, code=obj.coupon_code)
-            if coupon is not None and coupon.is_within_window():
+            if coupon is not None and service.is_usable(
+                coupon=coupon, user=obj.user, subtotal=subtotal
+            ):
                 coupon_discount = service.compute_discount(coupon=coupon, subtotal=subtotal)
         from apps.promotions.engine import PromotionEngine
 
@@ -160,6 +162,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "shipping_address",
             "notes",
             "placed_at",
+            "is_returnable",
             "items",
             "events",
             "created_at",

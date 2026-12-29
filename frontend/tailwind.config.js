@@ -28,6 +28,7 @@ export default {
         primary: shadeVar('primary'),
         secondary: shadeVar('secondary'),
         ink: '#2E2E2E',
+        coal: '#1F1F1F', // solid dark panels: hero, footer, top strip
         muted: '#686868',
         accent: { DEFAULT: '#00FFFF', soft: '#DFFFFF', deep: '#006F7A' },
         lightbg: 'rgb(var(--c-bg) / <alpha-value>)'
@@ -39,7 +40,8 @@ export default {
       borderRadius: {
         DEFAULT: '0.5rem',
         lg: '0.625rem',
-        xl: '0.75rem'
+        xl: '0.75rem',
+        '2xl': '1rem'
       },
       boxShadow: {
         card: '0 1px 2px rgba(72,72,72,.06), 0 1px 3px rgba(72,72,72,.08)',

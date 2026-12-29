@@ -13,7 +13,9 @@ def unique_slug(model, *, store, name: str, instance=None) -> str:
     qs = model.all_objects.filter(store=store, is_deleted=False)
     if instance is not None and instance.pk:
         qs = qs.exclude(pk=instance.pk)
-    while qs.filter(slug=slug).exists():
+    # One query, however many products share the name.
+    taken = set(qs.filter(slug__startswith=base).values_list("slug", flat=True))
+    while slug in taken:
         suffix += 1
         slug = f"{base}-{suffix}"
     return slug

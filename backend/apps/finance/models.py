@@ -37,7 +37,9 @@ class TaxZone(TenantOwnedModel):
         return self.name
 
     def covers(self, country: str | None) -> bool:
-        return bool(country) and country in (self.countries or [])
+        return bool(country) and country.strip().upper() in {
+            str(code).strip().upper() for code in self.countries or []
+        }
 
 
 class TaxRate(TenantOwnedModel):

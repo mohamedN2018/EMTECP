@@ -55,7 +55,7 @@ def validate_image_upload(file, *, max_mb: float = MAX_IMAGE_UPLOAD_MB) -> None:
         from PIL import Image
 
         file.seek(0)
-        Image.open(file).verify()
+        Image.open(file, formats=("JPEG", "PNG", "WEBP", "GIF")).verify()
     except DomainValidationError:
         raise
     except Exception:

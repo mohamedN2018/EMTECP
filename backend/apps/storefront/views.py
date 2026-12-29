@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
+from django.core.cache import cache
 from django.db.models import (
     Avg,
     Count,
@@ -27,8 +28,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.catalog.models import Category, Product, ProductStatus, ProductVariant
+from apps.catalog.models import Category, Product, ProductImage, ProductStatus, ProductVariant
 from apps.core.exceptions import NotFoundError
+from apps.core.i18n import request_locale
 from apps.core.mixins import BaseAPIView, BaseGenericAPIView
 from apps.core.responses import APIResponse
 from apps.inventory.models import StockItem
@@ -45,6 +47,7 @@ from .serializers import (
 # Products that are visible in the public storefront.
 _PUBLIC_PRODUCTS = Q(
     status=ProductStatus.PUBLISHED,
+    is_active=True,
     is_deleted=False,
     store__status=StoreStatus.ACTIVE,
     store__is_deleted=False,
@@ -53,8 +56,18 @@ _PUBLIC_PRODUCTS = Q(
 # Attach real warehouse stock to each variant so availability is computed without
 # a per-variant query. The storefront is cross-store and unauthenticated, so it
 # must use the unscoped ``all_objects`` manager.
+# The default managers hide rows of every store but the "current" one, which any
+# visitor can set with a header. The marketplace shows all stores, so it reads
+# related rows through the unscoped manager.
+_VARIANTS_PREFETCH = Prefetch(
+    "variants", queryset=ProductVariant.all_objects.filter(is_deleted=False)
+)
+_IMAGES_PREFETCH = Prefetch("images", queryset=ProductImage.all_objects.filter(is_deleted=False))
 _STOCK_PREFETCH = Prefetch(
-    "variants__stock_items", queryset=StockItem.all_objects.filter(is_deleted=False)
+    "variants__stock_items",
+    queryset=StockItem.all_objects.filter(
+        is_deleted=False, warehouse__is_active=True, warehouse__is_deleted=False
+    ),
 )
 
 
@@ -69,6 +82,8 @@ def _in_stock_filter() -> Q:
         variant__is_active=True,
         variant__track_inventory=True,
         is_deleted=False,
+        warehouse__is_active=True,
+        warehouse__is_deleted=False,
         quantity__gt=F("reserved_quantity"),
     )
     return Q(Exists(untracked)) | Q(Exists(tracked))
@@ -236,10 +251,79 @@ class StorefrontCategoryListView(BaseAPIView):
 
 
 @extend_schema(tags=["Storefront"])
+class StorefrontHomeView(BaseAPIView):
+    """Everything the home page shows, in one cached response.
+
+    One call instead of a dozen: faster on mobile, and a visitor behind a shared
+    address does not eat the anonymous rate limit just by opening the site.
+    """
+
+    permission_classes = [AllowAny]
+    CACHE_SECONDS = 60
+    ROW = 12
+
+    def get(self, request: Request) -> Response:
+        key = f"storefront:home:{request_locale({'request': request})}"
+        data = cache.get(key)
+        if data is None:
+            data = self._build({"request": request})
+            cache.set(key, data, self.CACHE_SECONDS)
+        return APIResponse.success(data)
+
+    def _build(self, context: dict) -> dict:
+        products = (
+            _annotate_rating(Product.all_objects.filter(_PUBLIC_PRODUCTS))
+            .filter(_in_stock_filter())
+            .select_related("store")
+            .prefetch_related(_VARIANTS_PREFETCH, _IMAGES_PREFETCH, _STOCK_PREFETCH)
+        )
+
+        def rows(qs, limit=self.ROW):
+            return StorefrontProductSerializer(qs[:limit], many=True, context=context).data
+
+        on_sale = Exists(
+            ProductVariant.all_objects.filter(
+                product=OuterRef("pk"),
+                is_active=True,
+                is_deleted=False,
+                compare_at_price__gt=F("price"),
+            )
+        )
+        pictured = Exists(ProductImage.all_objects.filter(product=OuterRef("pk"), is_deleted=False))
+        types = _public_stores().filter(product_count__gt=0).order_by()
+        types = types.values_list("business_type", flat=True).distinct()
+        groups = [
+            {
+                "type": kind,
+                "products": rows(
+                    products.filter(pictured, store__business_type=kind).order_by("-created_at"), 4
+                ),
+            }
+            for kind in sorted(set(types))
+        ]
+        stores = _public_stores().filter(product_count__gt=0)
+        stores = stores.order_by("-is_verified", "-product_count", "name")[:9]
+        deals = rows(products.filter(on_sale).order_by("-created_at"))
+        shown = [row["id"] for row in deals]  # do not repeat them as "new"
+        return {
+            "categories": _category_rows(Q()),
+            "groups": [group for group in groups if len(group["products"]) == 4],
+            "deals": deals,
+            "newest": rows(products.exclude(id__in=shown).order_by("-created_at")),
+            "top_rated": rows(
+                products.filter(rating_count__gt=0).order_by(*_PRODUCT_ORDER["rating"])
+            ),
+            "stores": StorefrontStoreSerializer(stores, many=True, context=context).data,
+        }
+
+
+@extend_schema(tags=["Storefront"])
 class StorefrontAllProductsView(BaseGenericAPIView, generics.ListAPIView):
     """All published products across the marketplace.
 
-    Optional filters: ``?category=<id>``, ``?store=<slug>``, ``?search=<q>``.
+    Optional filters: ``?category=<name>``, ``?store=<slug>``, ``?type=<business
+    type>``, ``?search=<q>``, ``?on_sale``, ``?in_stock``, ``?verified``,
+    ``?min_price``, ``?max_price`` and ``?sort``.
     """
 
     permission_classes = [AllowAny]
@@ -251,13 +335,15 @@ class StorefrontAllProductsView(BaseGenericAPIView, generics.ListAPIView):
         qs = _annotate_rating(
             Product.all_objects.filter(_PUBLIC_PRODUCTS)
             .select_related("store")
-            .prefetch_related("variants", "images", _STOCK_PREFETCH)
+            .prefetch_related(_VARIANTS_PREFETCH, _IMAGES_PREFETCH, _STOCK_PREFETCH)
         )
         params = self.request.query_params
         if params.get("category"):
             qs = qs.filter(category__name=params["category"])
         if params.get("store"):
             qs = qs.filter(store__slug=params["store"])
+        if params.get("type"):
+            qs = qs.filter(store__business_type=params["type"])
         if params.get("search"):
             term = params["search"]
             qs = qs.filter(
@@ -290,7 +376,7 @@ class StorefrontProductListView(BaseGenericAPIView, generics.ListAPIView):
                 store=store, status=ProductStatus.PUBLISHED, is_deleted=False
             )
             .select_related("store")
-            .prefetch_related("variants", "images", _STOCK_PREFETCH)
+            .prefetch_related(_VARIANTS_PREFETCH, _IMAGES_PREFETCH, _STOCK_PREFETCH)
         )
         params = self.request.query_params
         if params.get("category"):
@@ -309,6 +395,8 @@ class StorefrontProductReviewsView(BaseAPIView):
     def get(self, request: Request, product_id) -> Response:
         from apps.reviews.models import Review, ReviewStatus
 
+        if not Product.all_objects.filter(_PUBLIC_PRODUCTS, id=product_id).exists():
+            raise NotFoundError("Product not found.")
         qs = Review.all_objects.filter(
             product_id=product_id, status=ReviewStatus.APPROVED, is_deleted=False
         ).order_by("-created_at")
@@ -335,7 +423,7 @@ class StorefrontProductDetailView(BaseAPIView):
         product = (
             Product.all_objects.filter(_PUBLIC_PRODUCTS, id=product_id)
             .select_related("store")
-            .prefetch_related("variants", "images", _STOCK_PREFETCH)
+            .prefetch_related(_VARIANTS_PREFETCH, _IMAGES_PREFETCH, _STOCK_PREFETCH)
             .first()
         )
         if product is None:

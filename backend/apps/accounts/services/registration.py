@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 
 from apps.accounts import tasks
 from apps.accounts.models import SecurityEventType, TokenPurpose, User
@@ -31,6 +32,8 @@ class RegistrationService(BaseService):
             # Enumeration-safe: never reveal that the address is taken. Log the
             # attempt and bail — the endpoint responds identically to a fresh
             # signup, so an attacker can't distinguish existing from new emails.
+            # Hash anyway: the time it takes would give the answer away.
+            make_password(password)
             self.security.log(
                 SecurityEventType.REGISTER,
                 email=email,

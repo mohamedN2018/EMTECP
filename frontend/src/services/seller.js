@@ -6,6 +6,18 @@ export const seller = {
   // Stores & team
   stores: () => http.get('/stores/'),
   createStore: (payload) => http.post('/stores/', payload),
+  storeTemplates: () => http.get('/stores/templates/'),
+  checkSlug: (params) => http.get('/stores/slug-check/', { params }),
+  // files: { logo?, banner? } — either can be sent alone.
+  uploadBranding: (id, files) => {
+    const fd = new FormData();
+    Object.entries(files).forEach(([key, file]) => file && fd.append(key, file));
+    return http.post(`/stores/${id}/branding/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  deleteBranding: (id, kind) => http.delete(`/stores/${id}/branding/`, { params: { kind } }),
+  readiness: (id) => http.get(`/stores/${id}/readiness/`),
+  publishStore: (id) => http.post(`/stores/${id}/publish/`),
+  requestVerification: (id) => http.post(`/stores/${id}/verification/`),
   store: (id) => http.get(`/stores/${id}/`),
   updateStore: (id, payload) => http.patch(`/stores/${id}/`, payload),
   deleteStore: (id) => http.delete(`/stores/${id}/`),

@@ -77,6 +77,8 @@ class PasswordService(BaseService):
             )
         user.set_password(new_password)
         user.save(update_fields=["password", "updated_at"])
+        # A reset link from an old email must not undo this change.
+        self.token_repo.invalidate_outstanding(user=user, purpose=TokenPurpose.PASSWORD_RESET)
         # Force re-authentication everywhere after a credential change.
         self._revoke_all_sessions(user)
         self.security.log(SecurityEventType.PASSWORD_CHANGED, user=user, meta=meta)

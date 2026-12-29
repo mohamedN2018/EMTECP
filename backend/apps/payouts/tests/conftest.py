@@ -13,6 +13,7 @@ from apps.catalog.models import ProductStatus
 from apps.catalog.services import CatalogService
 from apps.inventory.models import Warehouse
 from apps.inventory.services import InventoryService
+from apps.orders.tests.helpers import deliver
 from apps.stores.models import StoreMembership, StoreRole
 from apps.stores.services import StoreService
 
@@ -108,12 +109,12 @@ def make_variant(db):
     return _make
 
 
-def place_and_confirm(client, variant, qty=1):
+def place_and_deliver(client, variant, qty=1):
     client.post(
         reverse("v1:cart:item-add"),
         {"variant_id": str(variant.id), "quantity": qty},
         format="json",
     )
     order = client.post(reverse("v1:cart:checkout")).json()["data"]
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+    deliver(order["id"])
     return order

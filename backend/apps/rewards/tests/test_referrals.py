@@ -1,4 +1,4 @@
-"""Referral system tests (P2.6b): codes, apply guards, reward-on-confirm, stats."""
+"""Referral system tests (P2.6b): codes, apply guards, reward-on-delivery, stats."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
+from apps.orders.tests.helpers import deliver
 from apps.rewards.models import Referral, ReferralCode
 from apps.rewards.services import WalletService
 
@@ -21,14 +22,14 @@ def _get_code(client) -> str:
     return client.get(CODE).json()["data"]["code"]
 
 
-def _place_and_confirm(client, variant, qty=1):
+def _place_and_deliver(client, variant, qty=1):
     client.post(
         reverse("v1:cart:item-add"),
         {"variant_id": str(variant.id), "quantity": qty},
         format="json",
     )
     order = client.post(reverse("v1:cart:checkout"), {}, format="json").json()["data"]
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+    deliver(order["id"])
     return order
 
 
@@ -92,7 +93,7 @@ def test_existing_customer_cannot_apply(make_store, make_user, store_client, mak
     code = _get_code(store_client(make_user(), store))
     referee = make_user()
     referee_client = store_client(referee, store)
-    _place_and_confirm(referee_client, make_variant(store))  # referee already shopped
+    _place_and_deliver(referee_client, make_variant(store))  # referee already shopped
     resp = referee_client.post(APPLY, {"code": code}, format="json")
     assert resp.status_code == 422
     assert resp.json()["error_code"] == "existing_customer"
@@ -108,7 +109,7 @@ def test_reward_paid_on_qualifying_order(
     code = _get_code(store_client(referrer, store))
     referee_client = store_client(referee, store)
     referee_client.post(APPLY, {"code": code}, format="json")
-    _place_and_confirm(referee_client, make_variant(store, price="60.00"))
+    _place_and_deliver(referee_client, make_variant(store, price="60.00"))
 
     assert WalletService().balance(store=store, user=referrer) == Decimal("10.00")
     assert WalletService().balance(store=store, user=referee) == Decimal("5.00")
@@ -126,17 +127,17 @@ def test_below_min_order_stays_pending(make_store, make_user, store_client, make
     code = _get_code(store_client(referrer, store))
     referee_client = store_client(referee, store)
     referee_client.post(APPLY, {"code": code}, format="json")
-    _place_and_confirm(referee_client, make_variant(store, price="60.00"))  # 60 < 100
+    _place_and_deliver(referee_client, make_variant(store, price="60.00"))  # 60 < 100
 
     assert WalletService().balance(store=store, user=referrer) == Decimal("0.00")
     referral = Referral.objects.get(store=store, referee=referee)
     assert referral.status == "pending"
 
 
-def test_no_referral_is_a_noop_on_confirm(make_store, make_user, store_client, make_variant):
+def test_no_referral_is_a_noop_on_delivery(make_store, make_user, store_client, make_variant):
     store, _ = make_store()
     client = store_client(make_user(), store)
-    _place_and_confirm(client, make_variant(store))  # buyer never used a referral
+    _place_and_deliver(client, make_variant(store))  # buyer never used a referral
     assert Referral.objects.count() == 0
 
 

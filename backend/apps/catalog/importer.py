@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from decimal import Decimal, InvalidOperation
 
@@ -122,6 +123,10 @@ class ProductImportService(BaseService):
             raise _fail(f"Missing columns: {', '.join(missing)}.", "missing_columns")
         rows = []
         for number, values in enumerate(table, start=2):
+            # A tiny file can claim a row number in the millions; the reader then
+            # hands back every empty row before it.
+            if number > MAX_ROWS * 5:
+                raise _fail(f"At most {MAX_ROWS} products per file.", "too_many_rows")
             row = {k: v for k, v in zip(keys, values, strict=False) if k}
             if not any(str(v or "").strip() for v in row.values()):
                 continue
@@ -170,7 +175,10 @@ class ProductImportService(BaseService):
         return str(value if value is not None else "").strip()
 
     def _money(self, value) -> Decimal | None:
-        text = self._text(value).translate(_DIGITS).replace(",", "")
+        text = self._text(value).translate(_DIGITS)
+        if re.fullmatch(r"\d+,\d{1,2}", text):
+            text = text.replace(",", ".")  # 12,50 is twelve and a half, not 1250
+        text = text.replace(",", "")
         if not text:
             return None
         amount = Decimal(text)

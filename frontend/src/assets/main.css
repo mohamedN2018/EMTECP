@@ -42,8 +42,13 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading font-bold;
   }
+  /* Plain colours, not @apply: that would also copy the ".dark .text-primary-600"
+     rule here and beat every text-white link in dark mode. */
   a {
-    @apply text-primary-600;
+    color: rgb(var(--c-primary-600));
+  }
+  :where(.dark) a {
+    color: rgb(var(--c-primary-300));
   }
   /* Custom "click" cursor on interactive elements */
   a,
@@ -82,7 +87,7 @@
            px-5 py-2.5 text-sm;
   }
   .btn-primary {
-    @apply btn bg-primary-600 text-white hover:bg-secondary-500;
+    @apply btn bg-primary-600 text-white hover:bg-secondary-600;
   }
   .btn-secondary {
     @apply btn bg-secondary-500 text-white hover:bg-primary-600;
@@ -136,48 +141,23 @@
     @apply flex items-center gap-2 px-4 py-2 text-sm text-ink transition hover:bg-primary-600 hover:text-white dark:text-slate-200;
   }
 
+  /* Header button; in this layer so "hidden lg:flex" can still override it */
+  .header-item {
+    @apply flex h-11 items-center gap-2 rounded-lg px-2.5 text-white hover:bg-white/10;
+  }
+
+  /* White block on the grey shopping pages (home, listings) */
+  .panel {
+    @apply rounded-xl bg-white p-4 lg:p-5;
+  }
+  .panel-title {
+    @apply font-heading text-lg font-extrabold text-ink lg:text-[21px] lg:leading-tight;
+  }
+
   /* Section heading */
   .section-title {
-    @apply font-heading text-2xl font-bold text-ink dark:text-slate-100;
+    @apply font-heading text-2xl font-extrabold text-ink lg:text-[28px] lg:leading-tight dark:text-slate-100;
   }
-
-  /* EMTECP circular corner badges on product media */
-  .corner-badge {
-    @apply absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full text-xs font-semibold uppercase text-white shadow;
-  }
-
-  /* EMTECP inner-page header: fixed image + dark overlay + breadcrumb */
-  .page-hero {
-    @apply relative bg-cover bg-fixed bg-center py-16;
-  }
-  .page-hero::before {
-    content: '';
-    @apply absolute inset-0 bg-ink/60;
-  }
-}
-
-/* Product card hover: media zooms, action bar slides up (EMTECP signature) */
-.product-media img {
-  transition: transform 0.5s ease;
-}
-.product-card:hover .product-media img {
-  transform: scale(1.1);
-}
-.product-eye {
-  transition: opacity 0.4s ease;
-}
-.product-card:hover .product-eye {
-  opacity: 1;
-}
-.product-actions {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-height 0.45s ease, opacity 0.35s ease;
-}
-.product-card:hover .product-actions {
-  max-height: 140px;
-  opacity: 1;
 }
 
 /* Skeleton shimmer */
@@ -188,7 +168,7 @@
   content: '';
   @apply absolute inset-0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
   animation: shimmer 1.4s infinite;
 }
 @keyframes shimmer {
@@ -218,6 +198,12 @@
 }
 .hero-scroll::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
 }
 
 /* Route transition */
@@ -293,7 +279,7 @@
   border-color: var(--d-border);
 }
 .dark .skeleton {
-  background-color: rgba(51, 65, 85, 0.7);
+  background-color: var(--d-surface-3);
 }
 /* Extra structural overrides for full dark-mode coverage */
 .dark .bg-slate-200 {
@@ -302,7 +288,7 @@
 .dark .bg-white\/90,
 .dark .bg-white\/95,
 .dark .bg-white\/80 {
-  background-color: rgba(15, 23, 42, 0.9);
+  background-color: rgba(19, 20, 21, 0.9);
 }
 .dark .border-slate-300 {
   border-color: var(--d-border-strong);
@@ -420,4 +406,15 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid rgb(var(--c-primary-600));
+  outline-offset: 2px;
+}
+.input:focus-visible,
+.btn:focus-visible,
+input[type='search']:focus-visible {
+  outline: none;
 }

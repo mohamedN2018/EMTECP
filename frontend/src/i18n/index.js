@@ -1,5 +1,8 @@
 import { ref, computed } from 'vue';
-import messages from './messages';
+import base from './messages';
+import marketplace from './marketplace';
+
+const messages = { ar: { ...base.ar, ...marketplace.ar }, en: { ...base.en, ...marketplace.en } };
 
 // Arabic is the default/base locale; RTL follows automatically.
 const stored = localStorage.getItem('locale');

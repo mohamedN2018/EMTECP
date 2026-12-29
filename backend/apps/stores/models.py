@@ -50,6 +50,9 @@ class Store(BaseModel):
         default=StoreStatus.DRAFT,
         db_index=True,
     )
+    # Set by the platform team only; the owner cannot reopen the store meanwhile.
+    # (A seller's own "pause" uses the same status without this flag.)
+    suspended_by_platform = models.BooleanField(default=False, editable=False)
     description = models.TextField(blank=True)
     description_en = models.TextField(blank=True)
 
@@ -92,6 +95,10 @@ class Store(BaseModel):
         indexes = [
             models.Index(fields=["status", "is_verified"]),
         ]
+
+    @property
+    def is_locked_by_platform(self) -> bool:
+        return self.suspended_by_platform or self.status == StoreStatus.CLOSED
 
     def __str__(self) -> str:
         return self.name

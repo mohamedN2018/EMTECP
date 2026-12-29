@@ -65,3 +65,46 @@ def test_product_of_a_suspended_store_is_not_reachable(active_store, priced):
     store.status = "suspended"
     store.save()
     assert APIClient().get(url).status_code == 404
+
+
+def test_home_returns_only_public_content(active_store, priced):
+    from django.core.cache import cache
+
+    cache.clear()
+    open_store = active_store(name="open", name_en="open")
+    closed = active_store(name="closed", name_en="closed")
+    priced(open_store, "shown", "10")
+    priced(closed, "secret", "10")
+    closed.status = "draft"
+    closed.save()
+    ProductVariant.all_objects.update(track_inventory=False)
+    data = APIClient().get(f"{BASE}home/").json()["data"]
+    assert [p["name"] for p in data["newest"]] == ["shown"]
+    assert [s["name"] for s in data["stores"]] == ["open"]
+    assert data["deals"] == [] and data["top_rated"] == []
+    cache.clear()
+
+
+def test_products_filter_by_store_type(active_store, priced):
+    toys = active_store(name="toys", name_en="toys")
+    toys.business_type = "kids"
+    toys.save()
+    priced(toys, "ball", "5")
+    priced(active_store(name="misc", name_en="misc"), "thing", "5")
+    assert names({"type": "kids"}) == ["ball"]
+
+
+def test_visitor_store_header_does_not_hide_other_stores(active_store, priced):
+    """The home page is cached for everybody, so one odd request must not break it."""
+    from django.core.cache import cache
+
+    cache.clear()
+    priced(active_store(name="one", name_en="one"), "visible", "10")
+    other = active_store(name="two", name_en="two")
+    ProductVariant.all_objects.update(track_inventory=False)
+    APIClient().get(f"{BASE}home/", HTTP_X_STORE_ID=str(other.id))
+    data = APIClient().get(f"{BASE}home/").json()["data"]
+    assert data["newest"][0]["price"] == "10.00"
+    listed = APIClient().get(f"{BASE}products/", HTTP_X_STORE_ID=str(other.id)).json()["data"]
+    assert listed[0]["price"] == "10.00"
+    cache.clear()

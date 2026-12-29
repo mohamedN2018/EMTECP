@@ -5,7 +5,12 @@ from __future__ import annotations
 from django.utils import timezone
 
 from apps.accounts.repositories import UserRepository
-from apps.core.exceptions import ConflictError, NotFoundError, ValidationError
+from apps.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationError,
+)
 from apps.core.images import BANNER_SIDE, LOGO_SIDE, process_upload
 from apps.core.services import BaseService, atomic
 from apps.core.slugs import latin_slug
@@ -29,7 +34,6 @@ _UPDATABLE_STORE_FIELDS = (
     "description_en",
     "email",
     "phone",
-    "status",
     "currency",
     "language",
     "timezone",
@@ -211,7 +215,33 @@ class StoreService(BaseService):
         return store
 
     @atomic
+    def set_platform_status(self, *, store: Store, status: str) -> Store:
+        """Status change by the platform team; a suspension holds until they lift it."""
+        store.status = status
+        store.suspended_by_platform = status == StoreStatus.SUSPENDED
+        store.save(update_fields=["status", "suspended_by_platform", "updated_at"])
+        return store
+
+    def _change_status(self, *, store: Store, status: str) -> None:
+        """Status change by the store itself: publish, pause and resume."""
+        if status == store.status:
+            return
+        if store.is_locked_by_platform:
+            raise PermissionDeniedError(
+                "The platform team suspended this store. Contact support.",
+                code="store_locked",
+            )
+        if status not in (StoreStatus.ACTIVE, StoreStatus.SUSPENDED):
+            raise ValidationError("This status cannot be set here.", code="invalid_status")
+        if store.status == StoreStatus.DRAFT:
+            self.publish(store=store)  # same checklist as the publish button
+        store.status = status
+
+    @atomic
     def update_store(self, *, store: Store, data: dict) -> Store:
+        data = dict(data)
+        if "status" in data:
+            self._change_status(store=store, status=data.pop("status"))
         for field in _UPDATABLE_STORE_FIELDS:
             if field in data:
                 setattr(store, field, data[field])
@@ -330,6 +360,8 @@ class MembershipService(BaseService):
                 "The store owner's role cannot be changed.", code="owner_immutable"
             )
         self._assert_manageable_role(role)
+        if role == StoreRole.EMPLOYEE and membership.role != StoreRole.EMPLOYEE:
+            self._assert_employee_capacity(store)
         membership.role = role
         membership.permissions = self._perms_for(role, permissions)
         membership.save(update_fields=["role", "permissions", "updated_at"])

@@ -13,6 +13,7 @@ from apps.catalog.models import ProductStatus
 from apps.catalog.services import CatalogService
 from apps.inventory.models import Warehouse
 from apps.inventory.services import InventoryService
+from apps.orders.tests.helpers import deliver
 from apps.stores.models import StoreMembership, StoreRole
 from apps.stores.services import StoreService
 
@@ -96,8 +97,8 @@ def make_variant(db):
 
 
 @pytest.fixture
-def confirmed_order(store_client):
-    """Buy + checkout + confirm; returns (buyer_client, buyer, order_dict)."""
+def delivered_order(store_client):
+    """Buy + checkout + deliver; returns (buyer_client, buyer, order_dict)."""
 
     def _make(store, buyer, variant, qty=2):
         client = store_client(buyer, store)
@@ -107,7 +108,7 @@ def confirmed_order(store_client):
             format="json",
         )
         order = client.post(reverse("v1:cart:checkout")).json()["data"]
-        client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+        deliver(order["id"])
         return client, order
 
     return _make

@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
+from apps.orders.tests.helpers import deliver
 from apps.rewards.models import Wallet
 from apps.rewards.services import GiftCardService, LoyaltyService, WalletService
 from apps.stores.models import StoreRole
@@ -68,13 +69,13 @@ def test_wallets_are_store_scoped(make_store, make_user):
 
 
 # --- Loyalty ---------------------------------------------------------------
-def test_loyalty_earned_on_confirm(settings, store_client, make_store, make_user, make_variant):
+def test_loyalty_earned_on_delivery(settings, store_client, make_store, make_user, make_variant):
     settings.REWARDS = {"LOYALTY_EARN_RATE": 1, "LOYALTY_REDEEM_RATE": "0.01"}
     store, _ = make_store()
     variant = make_variant(store, price="100.00")
     client = store_client(make_user(), store)
     order = _buy(client, variant)
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+    deliver(order["id"])
     assert client.get(LOYALTY).json()["data"]["points"] == 100
 
 
@@ -84,7 +85,7 @@ def test_no_loyalty_when_rate_zero(store_client, make_store, make_user, make_var
     variant = make_variant(store, price="100.00")
     client = store_client(make_user(), store)
     order = _buy(client, variant)
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+    deliver(order["id"])
     assert client.get(LOYALTY).json()["data"]["points"] == 0
 
 

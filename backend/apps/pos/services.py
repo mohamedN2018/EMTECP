@@ -7,13 +7,13 @@ cashier reports an in-store sale so the shared inventory stays correct.
 
 from __future__ import annotations
 
+import io
 import logging
 import urllib.error
 import urllib.request
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -22,6 +22,7 @@ from apps.catalog.models import Category, Product, ProductStatus, ProductVariant
 from apps.catalog.repositories import ProductVariantRepository
 from apps.catalog.services import CatalogService
 from apps.core.exceptions import ConflictError, NotFoundError, ValidationError
+from apps.core.images import PRODUCT_SIDE, process_image
 from apps.core.services import BaseService, atomic
 from apps.inventory.models import StockItem
 from apps.inventory.services import InventoryService
@@ -563,7 +564,9 @@ class PosSupplierService(BaseService):
                 data = resp.read(5 * 1024 * 1024)  # cap at 5 MB
             if not data:
                 return
-            ext = (image_url.rsplit(".", 1)[-1].split("?")[0] or "jpg")[:5]
-            product.image.save(f"pos-{product.id}.{ext}", ContentFile(data), save=True)
-        except (urllib.error.URLError, OSError, ValueError) as exc:
+            # Same pipeline as an upload: the bytes must be a picture, whatever the
+            # address or the remote server calls them.
+            picture = process_image(io.BytesIO(data), max_side=PRODUCT_SIDE)
+            product.image.save(picture.name, picture, save=True)
+        except (urllib.error.URLError, OSError, ValueError, ValidationError) as exc:
             logger.warning("POS image import failed for %s: %s", image_url, exc)

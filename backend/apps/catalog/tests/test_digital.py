@@ -5,9 +5,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.core.files.base import ContentFile
 from django.urls import reverse
+from rest_framework.test import APIClient
 
 from apps.catalog.models import (
+    DigitalAsset,
     DownloadGrant,
     LicenseKey,
     LicenseKeyStatus,
@@ -15,6 +18,7 @@ from apps.catalog.models import (
     ProductType,
 )
 from apps.catalog.services import CatalogService, DigitalProductService
+from apps.orders.tests.helpers import pay
 from apps.stores.models import StoreRole
 
 pytestmark = pytest.mark.django_db
@@ -62,10 +66,10 @@ def _digital_variant(
     return variant
 
 
-def _buy_and_confirm(client, variant, qty=1):
+def _buy_and_pay(client, variant, qty=1):
     client.post(ADD_ITEM, {"variant_id": str(variant.id), "quantity": qty}, format="json")
     order = client.post(CHECKOUT).json()["data"]
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order["id"]}))
+    pay(order["id"])  # codes and files are handed over once paid
     return order
 
 
@@ -115,7 +119,7 @@ def test_digital_purchase_creates_download_grant(store_client, make_store, make_
     store, _owner = make_store()
     variant = _digital_variant(store, limit=3)
     client = store_client(make_user(), store)
-    _buy_and_confirm(client, variant)
+    _buy_and_pay(client, variant)
 
     grants = client.get(DOWNLOADS).json()
     assert grants["meta"]["pagination"]["count"] == 1
@@ -128,7 +132,7 @@ def test_download_enforces_limit(store_client, make_store, make_user):
     store, _owner = make_store()
     variant = _digital_variant(store, limit=2)
     client = store_client(make_user(), store)
-    _buy_and_confirm(client, variant)
+    _buy_and_pay(client, variant)
     token = client.get(DOWNLOADS).json()["data"][0]["token"]
     url = reverse("v1:downloads:download", kwargs={"token": token})
 
@@ -145,7 +149,7 @@ def test_license_assigned_on_purchase(store_client, make_store, make_user):
     store, _owner = make_store()
     variant = _digital_variant(store, requires_license=True, keys=["LIC-1", "LIC-2"])
     client = store_client(make_user(), store)
-    _buy_and_confirm(client, variant, qty=1)
+    _buy_and_pay(client, variant, qty=1)
 
     grant = client.get(DOWNLOADS).json()["data"][0]
     assert len(grant["license_keys"]) == 1
@@ -169,9 +173,32 @@ def test_download_requires_ownership(store_client, make_store, make_user):
     store, _owner = make_store()
     variant = _digital_variant(store, limit=3)
     buyer = make_user()
-    _buy_and_confirm(store_client(buyer, store), variant)
+    _buy_and_pay(store_client(buyer, store), variant)
     token = DownloadGrant.objects.get().token
 
     other = store_client(make_user(), store)
     resp = other.get(reverse("v1:downloads:download", kwargs={"token": token}))
     assert resp.status_code == 404
+
+
+def test_paid_file_is_streamed_through_a_short_lived_link(
+    store_client, make_store, make_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    store, _owner = make_store()
+    variant = _digital_variant(store, limit=2)
+    asset = DigitalAsset.objects.get(variant=variant)
+    asset.file.save("book.html", ContentFile(b"<b>paid</b>"))
+    client = store_client(make_user(), store)
+    _buy_and_pay(client, variant)
+
+    grant = client.get(DOWNLOADS).json()["data"][0]
+    assert grant["has_file"] is True
+    assert "download_url" not in grant  # it would bypass the limit
+
+    link = client.get(f"{DOWNLOADS}{grant['token']}/").json()["data"]["download_url"]
+    response = APIClient().get(link)
+    assert b"".join(response.streaming_content) == b"<b>paid</b>"
+    assert response["Content-Type"] == "application/octet-stream"
+    assert response["Content-Disposition"].startswith("attachment")
+    assert APIClient().get(link[:-3] + "xx/").status_code == 404

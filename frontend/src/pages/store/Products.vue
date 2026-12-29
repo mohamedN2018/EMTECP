@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import { SlidersHorizontal, X } from 'lucide-vue-next';
 import ProductCard from '@/components/ProductCard.vue';
-import ProductCarousel from '@/components/ProductCarousel.vue';
+import ProductSkeleton from '@/components/ProductSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import PageHero from '@/components/ui/PageHero.vue';
@@ -11,155 +11,156 @@ import { storefront } from '@/services/storefront';
 import { usePaginated } from '@/composables/usePaginated';
 import { useAddToCart } from '@/composables/useAddToCart';
 import { catName } from '@/utils/i18nData';
+import { setSeo } from '@/utils/seo';
+import { t } from '@/i18n';
+
+const PAGE_SIZE = 20;
+const FILTERS = ['search', 'category', 'type', 'store', 'on_sale', 'in_stock', 'verified', 'min_price', 'max_price'];
 
 const route = useRoute();
 const router = useRouter();
 const { add, adding } = useAddToCart();
 
 const categories = ref([]);
-const recommended = ref([]);
-const term = ref(route.query.search || '');
-const mobileFilters = ref(false);
+const showAllCats = ref(false);
+const panel = ref(false);
+const storeName = ref('');
+const price = reactive({ min: '', max: '' });
 
-const { items, page, total, totalPages, loading, load } = usePaginated((params) =>
-  storefront.products(params)
-);
+const { items, page, total, totalPages, loading, load } = usePaginated((params) => storefront.products(params), { pageSize: PAGE_SIZE });
 
-const activeCategory = computed(() => route.query.category || '');
-const activeStore = computed(() => route.query.store || '');
-const onSale = computed(() => route.query.on_sale === '1');
-const hasFilters = computed(() => activeCategory.value || onSale.value || activeStore.value || route.query.search);
-
-const queryParams = () => {
-  const p = {};
-  if (route.query.search) p.search = route.query.search;
-  if (route.query.category) p.category = route.query.category;
-  if (route.query.store) p.store = route.query.store;
-  if (route.query.on_sale) p.on_sale = 1;
-  return p;
-};
-
-const fetch = () => load(queryParams());
+const q = computed(() => route.query);
+const sort = computed(() => q.value.sort || 'newest');
+const activeCategory = computed(() => categories.value.find((c) => c.name === q.value.category));
+const visibleCats = computed(() => {
+  const sorted = [...categories.value].sort((a, b) => b.product_count - a.product_count);
+  return showAllCats.value ? sorted : sorted.slice(0, 10);
+});
+const title = computed(() => {
+  if (q.value.search) return t('market.searchFor', { q: q.value.search });
+  if (q.value.category) return catName(activeCategory.value) || q.value.category;
+  if (q.value.store) return t('market.fromStore', { name: storeName.value || q.value.store });
+  if (q.value.type) return t(`market.types.${q.value.type}`);
+  if (q.value.on_sale) return t('nav.deals');
+  return t('market.browseAll');
+});
 
 const setQuery = (patch) => {
-  const q = { ...route.query, ...patch };
-  Object.keys(q).forEach((k) => (q[k] === '' || q[k] == null) && delete q[k]);
-  page.value = 1;
-  router.push({ query: q });
+  const next = { ...route.query, page: undefined, ...patch };
+  Object.keys(next).forEach((k) => (next[k] === '' || next[k] == null) && delete next[k]);
+  router.push({ query: next });
 };
+const toggle = (key) => setQuery({ [key]: q.value[key] ? undefined : '1' });
+const applyPrice = () => setQuery({ min_price: price.min, max_price: price.max });
+const clearAll = () => router.push({ query: q.value.sort ? { sort: q.value.sort } : {} });
 
-const submitSearch = () => setQuery({ search: term.value.trim() || undefined });
-const toggleCategory = (name) => setQuery({ category: activeCategory.value === name ? undefined : name });
-const toggleSale = () => setQuery({ on_sale: onSale.value ? undefined : '1' });
-const clearAll = () => {
-  term.value = '';
-  router.push({ query: {} });
+const chips = computed(() => {
+  const out = [];
+  const push = (label, ...keys) => out.push({ label, clear: () => setQuery(Object.fromEntries(keys.map((k) => [k, undefined]))) });
+  if (q.value.search) push(`«${q.value.search}»`, 'search');
+  if (q.value.category) push(catName(activeCategory.value) || q.value.category, 'category');
+  if (q.value.type) push(t(`market.types.${q.value.type}`), 'type');
+  if (q.value.store) push(storeName.value || q.value.store, 'store');
+  if (q.value.min_price || q.value.max_price) push(`${q.value.min_price || 0} – ${q.value.max_price || '∞'}`, 'min_price', 'max_price');
+  if (q.value.on_sale) push(t('shop.onSaleOnly'), 'on_sale');
+  if (q.value.in_stock) push(t('market.inStock'), 'in_stock');
+  if (q.value.verified) push(t('market.verifiedOnly'), 'verified');
+  return out;
+});
+
+const refresh = async () => {
+  price.min = q.value.min_price || '';
+  price.max = q.value.max_price || '';
+  page.value = Math.max(1, Number(q.value.page) || 1);
+  const params = { sort: sort.value };
+  FILTERS.forEach((k) => q.value[k] && (params[k] = q.value[k]));
+  await load(params);
+  if (q.value.store) storeName.value = items.value[0]?.store_name || '';
+  setSeo({ title: title.value });
 };
-
 const changePage = (n) => {
-  page.value = n;
-  fetch();
+  router.push({ query: { ...route.query, page: n > 1 ? n : undefined } });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
-const heading = computed(() => (activeStore.value ? activeStore.value : activeCategory.value || 'All Products'));
-
-watch(
-  () => route.query,
-  () => {
-    term.value = route.query.search || '';
-    page.value = 1;
-    fetch();
-  }
-);
-
+watch(() => route.query, () => route.name === 'products' && refresh());
 onMounted(async () => {
-  const cat = await storefront.categories();
-  categories.value = cat.data || [];
-  fetch();
+  refresh();
   try {
-    const r = await storefront.products({ page_size: 16 });
-    recommended.value = r.data?.results || r.data || [];
+    categories.value = (await storefront.categories()).data || [];
   } catch {
-    recommended.value = [];
+    categories.value = [];
   }
 });
 </script>
 
 <template>
-  <div>
-    <PageHero :title="$t('shop.title')" :items="[{ label: $t('shop.title') }]" />
+  <div class="min-h-full bg-lightbg">
+    <PageHero :title="title" :subtitle="loading ? '' : $t('market.products', { n: total })" :items="[{ label: $t('nav.shop'), to: { name: 'products' } }, ...(q.category ? [{ label: catName(activeCategory) || q.category }] : [])]" />
 
-    <div class="container py-10">
-      <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 class="section-title capitalize">{{ heading }}</h2>
-          <p class="text-sm text-muted">{{ total }} {{ $t('shop.productsFound') }}</p>
+    <div class="container grid items-start gap-5 pb-10 pt-4 lg:grid-cols-[250px_1fr]">
+      <!-- Filters: sidebar on desktop, bottom sheet on mobile -->
+      <div v-if="panel" class="fixed inset-0 z-50 bg-black/50 lg:hidden" @click="panel = false"></div>
+      <aside
+        :class="panel ? 'fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5 lg:static lg:max-h-none lg:overflow-visible lg:rounded-xl lg:p-5' : 'hidden rounded-xl bg-white p-5 lg:block'"
+        :aria-label="$t('shop.filter')"
+      >
+        <div class="mb-4 flex items-center justify-between lg:hidden">
+          <h2 class="text-lg font-bold">{{ $t('shop.filter') }}</h2>
+          <button class="grid h-10 w-10 place-items-center rounded-full hover:bg-lightbg" :aria-label="$t('common.close')" @click="panel = false"><X class="h-5 w-5" /></button>
         </div>
-        <form class="relative w-full max-w-sm" @submit.prevent="submitSearch">
-          <Search class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input v-model="term" type="search" :placeholder="$t('nav.searchPlaceholder')" class="input rounded-full ps-9" />
-        </form>
-      </div>
-
-      <div class="mb-4 flex items-center gap-3 lg:hidden">
-        <button class="btn btn-outline btn-sm" @click="mobileFilters = !mobileFilters"><SlidersHorizontal class="h-4 w-4" /> {{ $t('shop.filter') }}</button>
-        <button v-if="hasFilters" class="btn btn-ghost btn-sm" @click="clearAll"><X class="h-4 w-4" /> {{ $t('common.clear') }}</button>
-      </div>
-
-      <div class="grid gap-8 lg:grid-cols-[260px_1fr]">
-        <!-- Sidebar -->
-        <aside :class="mobileFilters ? 'block' : 'hidden'" class="lg:block">
-          <div class="space-y-6">
-            <div class="rounded-xl border border-slate-200 p-5">
-              <h3 class="mb-3 border-b border-slate-100 pb-2 font-heading text-lg font-bold text-ink">{{ $t('shop.categories') }}</h3>
-              <ul>
-                <li v-for="c in categories" :key="c.name" class="flex items-center justify-between border-b border-slate-50 py-2 last:border-0">
-                  <button class="text-sm transition hover:text-primary-600" :class="activeCategory === c.name ? 'font-semibold text-primary-600' : 'text-ink'" @click="toggleCategory(c.name)">
-                    {{ catName(c) }}
-                  </button>
-                  <span class="text-xs text-muted">({{ c.product_count }})</span>
-                </li>
-              </ul>
-            </div>
-            <div class="rounded-xl border border-slate-200 p-5">
-              <h3 class="mb-3 border-b border-slate-100 pb-2 font-heading text-lg font-bold text-ink">{{ $t('shop.filter') }}</h3>
-              <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                <input type="checkbox" :checked="onSale" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500" @change="toggleSale" />
-                {{ $t('shop.onSaleOnly') }}
-              </label>
-              <button v-if="hasFilters" class="mt-4 text-sm text-primary-600 hover:underline" @click="clearAll">{{ $t('shop.resetFilters') }}</button>
-            </div>
-          </div>
-        </aside>
-
-        <!-- Grid -->
-        <div>
-          <div v-if="loading" class="grid grid-cols-2 gap-5 sm:grid-cols-3">
-            <div v-for="n in 9" :key="n" class="rounded-xl border border-slate-200">
-              <div class="skeleton aspect-[4/3] rounded-t-xl"></div>
-              <div class="space-y-2 p-4"><div class="skeleton mx-auto h-4 w-2/3 rounded"></div><div class="skeleton mx-auto h-4 w-1/3 rounded"></div></div>
-            </div>
-          </div>
-
-          <template v-else-if="items.length">
-            <div class="grid grid-cols-2 gap-5 sm:grid-cols-3">
-              <ProductCard v-for="p in items" :key="p.id" :product="p" :adding="adding === p.id" @add="add" />
-            </div>
-            <div v-if="totalPages > 1" class="mt-10">
-              <Pagination :page="page" :page-size="20" :total="total" @update:page="changePage" />
-            </div>
-          </template>
-
-          <EmptyState v-else :title="$t('shop.noProducts')" :message="$t('shop.noProductsMsg')">
-            <button class="btn btn-primary btn-sm" @click="clearAll">{{ $t('shop.clearFilters') }}</button>
-          </EmptyState>
+        <div class="space-y-7">
+          <section>
+            <h3 class="mb-3 font-bold text-ink">{{ $t('shop.categories') }}</h3>
+            <ul class="space-y-0.5">
+              <li v-for="c in visibleCats" :key="c.name">
+                <button class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-sm" :class="q.category === c.name ? 'bg-primary-50 font-bold text-primary-700' : 'text-ink hover:bg-lightbg'" @click="setQuery({ category: q.category === c.name ? undefined : c.name })">
+                  <span class="truncate">{{ catName(c) }}</span><span class="text-xs text-muted">{{ c.product_count }}</span>
+                </button>
+              </li>
+            </ul>
+            <button v-if="categories.length > 10" class="mt-1 px-3 text-sm font-semibold text-primary-600 hover:underline" @click="showAllCats = !showAllCats">{{ showAllCats ? $t('market.showLess') : $t('market.showAll') }}</button>
+          </section>
+          <section>
+            <h3 class="mb-3 font-bold text-ink">{{ $t('market.priceRange') }} ({{ $t('market.currencyEGP') }})</h3>
+            <form class="flex items-center gap-2" @submit.prevent="applyPrice">
+              <input v-model="price.min" type="number" min="0" inputmode="numeric" class="input" :placeholder="$t('market.from')" :aria-label="$t('market.from')" />
+              <input v-model="price.max" type="number" min="0" inputmode="numeric" class="input" :placeholder="$t('market.to')" :aria-label="$t('market.to')" />
+              <button class="btn btn-outline btn-sm shrink-0 !px-3 !py-2">{{ $t('market.applyPrice') }}</button>
+            </form>
+          </section>
+          <section class="space-y-3">
+            <label v-for="f in [['on_sale', 'shop.onSaleOnly'], ['in_stock', 'market.inStock'], ['verified', 'market.verifiedOnly']]" :key="f[0]" class="flex items-center gap-2.5 text-sm text-ink">
+              <input type="checkbox" :checked="!!q[f[0]]" class="h-4 w-4 accent-primary-600" @change="toggle(f[0])" /> {{ $t(f[1]) }}
+            </label>
+          </section>
+          <button class="btn btn-primary w-full lg:hidden" @click="panel = false">{{ $t('market.showResults', { n: total }) }}</button>
         </div>
-      </div>
+      </aside>
 
-      <!-- Recommendations -->
-      <div v-if="recommended.length" class="mt-14">
-        <ProductCarousel :title="$t('rec.highlyRated')" :products="recommended" :adding-id="adding" @add="add" />
+      <div class="min-w-0">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+          <button class="btn btn-outline lg:hidden" @click="panel = true"><SlidersHorizontal class="h-4 w-4" /> {{ $t('shop.filter') }}</button>
+          <button v-for="c in chips" :key="c.label" class="chip border-slate-200 bg-white text-ink hover:border-ink" @click="c.clear()">{{ c.label }} <X class="h-3.5 w-3.5" /></button>
+          <button v-if="chips.length > 1" class="px-2 text-sm font-semibold text-primary-600 hover:underline" @click="clearAll">{{ $t('shop.clearFilters') }}</button>
+          <label class="ms-auto flex items-center gap-2 text-sm text-muted">
+            <span class="hidden sm:inline">{{ $t('market.sort') }}</span>
+            <select class="input w-auto" :value="sort" :aria-label="$t('market.sort')" @change="setQuery({ sort: $event.target.value === 'newest' ? undefined : $event.target.value })">
+              <option v-for="s in ['newest', 'rating', 'price_asc', 'price_desc']" :key="s" :value="s">{{ $t(`market.sorts.${s}`) }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div v-if="loading" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3 xl:grid-cols-4 2xl:grid-cols-5"><ProductSkeleton v-for="n in 12" :key="n" /></div>
+        <template v-else-if="items.length">
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3 xl:grid-cols-4 2xl:grid-cols-5">
+            <ProductCard v-for="p in items" :key="p.id" :product="p" :adding="adding === p.id" @add="add" />
+          </div>
+          <div v-if="totalPages > 1" class="mt-10"><Pagination :page="page" :page-size="PAGE_SIZE" :total="total" @update:page="changePage" /></div>
+        </template>
+        <EmptyState v-else :title="$t('shop.noProducts')" :message="$t('shop.noProductsMsg')">
+          <button class="btn btn-primary btn-sm" @click="clearAll">{{ $t('shop.clearFilters') }}</button>
+        </EmptyState>
       </div>
     </div>
   </div>

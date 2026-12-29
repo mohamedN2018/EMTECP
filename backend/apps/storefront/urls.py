@@ -7,6 +7,7 @@ from apps.storefront import views
 app_name = "storefront"
 
 urlpatterns = [
+    path("home/", views.StorefrontHomeView.as_view(), name="home"),
     path("stores/", views.StorefrontStoreListView.as_view(), name="stores"),
     path("stores/<slug:slug>/", views.StorefrontStoreDetailView.as_view(), name="store-detail"),
     path(

@@ -26,6 +26,11 @@ x-backend: &backend
     context: ./backend
   image: qshop-backend:latest
   env_file: .env
+  environment:
+    # Proxies in front of the app: Dokploy's Traefik + our nginx = 2. Set 3 in
+    # .env when Cloudflare's proxy (orange cloud) is on as well. A wrong number
+    # makes visitors share one rate limit, or lets them forge their address.
+    TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-2}
   restart: unless-stopped
   depends_on:
     qshop-db:

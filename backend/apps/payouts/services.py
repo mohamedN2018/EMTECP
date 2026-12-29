@@ -2,7 +2,7 @@
 
 Balance mutations take a row lock (``select_for_update``) and write an
 append-only ledger entry, mirroring the wallet pattern. Order earnings are
-recorded once per order (idempotent) from the ``order_confirmed`` signal.
+recorded once per order (idempotent) from the ``order_settled`` signal.
 """
 
 from __future__ import annotations
@@ -10,10 +10,11 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.db.models import Sum
 from django.utils import timezone
 
 from apps.core.exceptions import BusinessRuleError, ConflictError, ValidationError
-from apps.core.services import BaseService, atomic
+from apps.core.services import BaseService, atomic, lock_row
 from apps.payouts.models import (
     LedgerEntry,
     LedgerEntryType,
@@ -65,9 +66,11 @@ class PayoutService(BaseService):
             order=order, entry_type=LedgerEntryType.EARNING, is_deleted=False
         ).exists():
             return None
+        if self._paid_with_store_credit(order):
+            return None
         self.get_account(store=order.store)
         account = SellerAccount.objects.select_for_update().get(store=order.store)
-        gross = _money(order.total)
+        gross = order.to_base(order.total)
         commission = _money(gross * account.commission_rate / Decimal("100"))
         net = _money(gross - commission)
         account.balance += net
@@ -82,6 +85,56 @@ class PayoutService(BaseService):
             net_amount=net,
             balance_after=account.balance,
             reference=f"order:{order.id}",
+        )
+
+    @staticmethod
+    def _paid_with_store_credit(order) -> bool:
+        """Store credit is the store's own promise (gift cards, refunds, points).
+
+        No money reaches the platform for such an order, so there is nothing to
+        pay out. Otherwise a seller could issue a gift card, spend it in their own
+        store and withdraw it as cash.
+        """
+        return order.payments.filter(gateway="store_credit", status="captured").exists()
+
+    @atomic
+    def reverse_for_refund(self, *, order, amount) -> LedgerEntry | None:
+        """Take back the seller's share of money that was returned to the buyer.
+
+        The balance may go below zero: the seller owes it from the next sales.
+        """
+        earning = LedgerEntry.objects.filter(
+            store=order.store, order=order, entry_type=LedgerEntryType.EARNING
+        ).first()
+        if earning is None or earning.gross_amount <= 0:
+            return None
+        account = SellerAccount.objects.select_for_update().get(store=order.store)
+        reversed_so_far = -(
+            LedgerEntry.objects.filter(
+                store=order.store, order=order, entry_type=LedgerEntryType.ADJUSTMENT
+            ).aggregate(total=Sum("net_amount"))["total"]
+            or Decimal("0")
+        )
+        gross = min(_money(amount), earning.gross_amount)
+        net = min(
+            _money(earning.net_amount * gross / earning.gross_amount),
+            earning.net_amount - reversed_so_far,
+        )
+        if net <= 0:
+            return None
+        account.balance -= net
+        account.save(update_fields=["balance", "updated_at"])
+        return LedgerEntry.objects.create(
+            store=order.store,
+            account=account,
+            entry_type=LedgerEntryType.ADJUSTMENT,
+            order=order,
+            gross_amount=gross,
+            commission_amount=_money(gross - net),
+            net_amount=-net,
+            balance_after=account.balance,
+            reference=f"order:{order.id}",
+            note="Refund",
         )
 
     @atomic
@@ -111,6 +164,7 @@ class PayoutService(BaseService):
 
     @atomic
     def mark_paid(self, *, payout: Payout) -> Payout:
+        lock_row(payout)
         if payout.status != PayoutStatus.PENDING:
             raise ConflictError("Only a pending payout can be marked paid.", code="not_pending")
         payout.status = PayoutStatus.PAID

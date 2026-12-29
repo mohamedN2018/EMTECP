@@ -25,6 +25,10 @@ USER_AGENT = (
 )
 
 
+# A catalogue of thousands of products fits; an endless reply does not.
+_MAX_BODY = 20 * 1024 * 1024
+
+
 class PosAuthError(DomainError):
     status_code = 400
     code = "pos_invalid_key"
@@ -96,7 +100,7 @@ class PosSupplierClient:
             try:
                 # SSRF-hardened: validates the target + every redirect hop is public.
                 with security.open_public_url(request, timeout=self.timeout) as resp:
-                    body = resp.read().decode("utf-8", errors="replace")
+                    body = resp.read(_MAX_BODY).decode("utf-8", errors="replace")
             except urllib.error.HTTPError as exc:
                 if exc.code == 401:
                     raise PosAuthError() from exc

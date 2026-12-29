@@ -320,8 +320,8 @@ DEFAULT_THEME = {
     # General site settings
     "platform_name": "EMTECP",
     "support_email": "support@emtecp.com",
-    "support_phone": "+0121234567890",
-    "address": "123 Market Street, Cairo",
+    "support_phone": "",
+    "address": "",
     "facebook": "",
     "twitter": "",
     "instagram": "",

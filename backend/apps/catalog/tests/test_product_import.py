@@ -118,3 +118,29 @@ def test_employee_without_catalog_permission_is_blocked(store_client, make_store
         store=store, email=user.email, role=StoreRole.EMPLOYEE, invited_by=owner
     )
     assert send(store_client(user, store), "name,sku,price\nMug,M1,10\n").status_code == 403
+
+
+def test_xlsx_with_a_huge_row_number_is_refused_quickly(store_client, make_store):
+    store, owner = make_store()
+    book = Workbook()
+    book.active.append(["name", "sku", "price"])
+    book.active.cell(row=1_000_000, column=1, value="x")
+    buf = io.BytesIO()
+    book.save(buf)
+    res = send(store_client(owner, store), buf.getvalue(), name="p.xlsx")
+    assert res.status_code == 400
+    assert res.json()["error_code"] == "too_many_rows"
+
+
+def test_decimal_comma_and_reused_sku(store_client, make_store):
+    store, owner = make_store()
+    client = store_client(owner, store)
+    content = "name;sku;price\nقلم;P-1;12,50\nدفتر;P-2;1,250".encode()
+    assert send(client, content).status_code == 200
+    variant = ProductVariant.all_objects.get(sku="P-1")
+    assert variant.price == Decimal("12.50")
+    assert ProductVariant.all_objects.get(sku="P-2").price == Decimal("1250")
+
+    assert client.delete(f"/api/v1/catalog/products/{variant.product_id}/").status_code < 300
+    assert send(client, content).status_code == 200
+    assert ProductVariant.all_objects.filter(sku="P-1", is_deleted=False).count() == 1

@@ -8,6 +8,7 @@ import pytest
 from django.urls import reverse
 
 from apps.orders.models import Order, OrderStatus
+from apps.orders.tests.helpers import deliver
 from apps.payments.models import PaymentStatus
 from apps.payments.services import PaymentService
 from apps.returns.models import ReturnResolution
@@ -79,13 +80,13 @@ def test_refund_without_payment_falls_back_to_wallet(
     store, _owner = make_store()
     buyer = make_user()
     variant = make_variant(store, price="50.00")
-    # Confirm directly (no captured payment), mirroring the legacy path.
+    # Cash on delivery: delivered without a recorded payment.
     client = store_client(buyer, store)
     client.post(
         reverse("v1:cart:item-add"), {"variant_id": str(variant.id), "quantity": 2}, format="json"
     )
     order_data = client.post(reverse("v1:cart:checkout")).json()["data"]
-    client.post(reverse("v1:orders:confirm", kwargs={"order_id": order_data["id"]}))
+    deliver(order_data["id"])
     order = Order.objects.get(id=order_data["id"])
 
     rma = _return_all(store, buyer, order)

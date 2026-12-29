@@ -67,7 +67,9 @@ class ShippingZone(TenantOwnedModel):
         )
 
     def covers(self, country: str | None) -> bool:
-        return bool(country) and country in (self.countries or [])
+        return bool(country) and country.strip().upper() in {
+            str(code).strip().upper() for code in self.countries or []
+        }
 
     def covers_point(self, lat, lng) -> bool:
         """True when (lat, lng) falls inside this geo zone's circle."""

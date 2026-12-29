@@ -18,7 +18,7 @@ from apps.core.exceptions import ValidationError
 from apps.core.validators import validate_image_upload
 
 # Reject absurd dimensions before decoding pixels (decompression bombs).
-MAX_PIXELS = 50_000_000
+MAX_PIXELS = 30_000_000
 
 # Longest side, per use.
 PRODUCT_SIDE = 1600
@@ -35,8 +35,16 @@ def process_upload(file, *, max_side: int, field: str = "image", quality: int = 
     """Validate ``file`` and return it as an optimised WebP ``ContentFile``."""
     validate_image_upload(file)
     file.seek(0)
+    return process_image(file, max_side=max_side, field=field, quality=quality)
+
+
+def process_image(file, *, max_side: int, field: str = "image", quality: int = 82) -> ContentFile:
+    """The decoding half of :func:`process_upload`, for bytes we fetched ourselves."""
     try:
-        img = Image.open(file)
+        img = Image.open(file, formats=("JPEG", "PNG", "WEBP", "GIF"))
+        if img.format == "JPEG":
+            # Decode big photos at reduced scale: a fraction of the memory.
+            img.draft("RGB", (max_side, max_side))
         if img.width * img.height > MAX_PIXELS:
             raise _invalid("Image dimensions are too large.", field)
         img = ImageOps.exif_transpose(img)

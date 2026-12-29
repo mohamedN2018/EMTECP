@@ -74,8 +74,12 @@ const refreshQuote = async () => {
     quote.value = null;
   }
 };
+const country = computed(
+  () => addresses.value.find((a) => a.id === selectedAddress.value)?.country || cart.shopStore?.country || ''
+);
 // Re-quote whenever the shipping method, address, or pinned location changes.
 watch([selectedMethod, selectedAddress], refreshQuote);
+watch(country, () => loadShipping());
 // A saved address may already carry a pin; adopt it so the map + zones match.
 watch(selectedAddress, () => {
   const chosen = addresses.value.find((a) => a.id === selectedAddress.value);
@@ -140,7 +144,7 @@ const saveAddress = async () => {
 const loadShipping = async () => {
   try {
     const res = await shop.availableShipping(cart.headers, {
-      country: cart.shopStore?.country || '',
+      country: country.value,
       lat: pinned.value?.lat,
       lng: pinned.value?.lng
     });
@@ -199,6 +203,13 @@ const placeOrder = async () => {
     } else if (code === 'delivery_unavailable') {
       deliverable.value = false;
       ui.error(t('checkout.deliveryUnavailable'));
+    } else if (code === 'cart_changed') {
+      // A price moved while the page was open: show the new total, let them decide.
+      await Promise.all([cart.refreshCart(), refreshQuote()]);
+      ui.error(t('checkout.cartChanged'));
+    } else if (code === 'shipping_method_required') {
+      await loadShipping();
+      ui.error(t('checkout.chooseShipping'));
     } else if (code === 'store_unavailable') {
       ui.error(t('checkout.storeUnavailable'));
     } else {
@@ -211,7 +222,8 @@ const placeOrder = async () => {
 
 onMounted(async () => {
   await cart.refreshCart();
-  await Promise.all([loadAddresses(), loadShipping()]);
+  await loadAddresses();
+  await loadShipping();
   await refreshQuote();
   loading.value = false;
 });

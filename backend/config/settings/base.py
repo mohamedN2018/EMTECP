@@ -215,8 +215,12 @@ LOGGING = {
             "formatter": "standard",
         },
     },
-    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "root": {
+        "handlers": ["console"],
+        "level": env("LOG_LEVEL", default=env("DJANGO_LOG_LEVEL", default="INFO")),
+    },
     "loggers": {
+        "django.db.backends": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "apps": {
             "handlers": ["console"],
@@ -262,12 +266,15 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.custom_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-        "rest_framework.throttling.ScopedRateThrottle",
+        "apps.core.throttling.ClientAnonThrottle",
+        "apps.core.throttling.ClientUserThrottle",
+        "apps.core.throttling.ClientScopedThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": env("THROTTLE_ANON", default="60/min"),
+        # Browsing one page takes several calls and mobile carriers put many
+        # shoppers behind one address, so this only stops floods. The sensitive
+        # endpoints below keep their own tight limits.
+        "anon": env("THROTTLE_ANON", default="600/min"),
         "user": env("THROTTLE_USER", default="1000/min"),
         # Sensitive auth endpoints (brute-force / abuse protection).
         "auth_login": env("THROTTLE_AUTH_LOGIN", default="10/min"),
@@ -374,6 +381,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "inventory.expire_stale_reservations",
         "schedule": 300.0,  # every 5 minutes
     },
+    # Free stock held by orders that were never confirmed or paid.
+    "cancel-abandoned-orders": {
+        "task": "orders.cancel_abandoned_orders",
+        "schedule": crontab(minute=20),  # hourly
+    },
     # Surface lots nearing expiry as analytics events for store operators.
     "scan-expiring-batches": {
         "task": "procurement.scan_expiring_batches",
@@ -402,6 +414,8 @@ X_FRAME_OPTIONS = "DENY"
 # Callable(request) -> Store|None used by CurrentRequestMiddleware to resolve the
 # active tenant from request headers / subdomain.
 TENANT_RESOLVER = env("TENANT_RESOLVER", default="apps.stores.tenancy.resolve_store")
+# Set to serve each store on <slug>.<domain>. Empty: stores are never read from the host.
+TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="").strip(".").lower()
 # Seconds to cache a resolved store (invalidated on store/settings change).
 TENANT_CACHE_TTL = env.int("TENANT_CACHE_TTL", default=60)
 
@@ -451,9 +465,13 @@ FRAUD = {
     "NEW_ACCOUNT_SCORE": env.int("FRAUD_NEW_ACCOUNT_SCORE", default=30),
 }
 
+# --- Orders ----------------------------------------------------------------
+# A pending order older than this is cancelled and its stock freed (default: 7 days).
+ORDER_PENDING_EXPIRY_HOURS = env.int("ORDER_PENDING_EXPIRY_HOURS", default=168)
+
 # --- Seller payouts --------------------------------------------------------
-# Platform commission taken from each confirmed order before crediting the
-# seller's account. Default 0 (the seller earns the full order total).
+# Platform commission taken from each paid order before crediting the seller's
+# account. Default 0 (the seller earns the full order total).
 PAYOUTS = {
     "DEFAULT_COMMISSION_RATE": env("PAYOUT_DEFAULT_COMMISSION_RATE", default="0"),
 }
@@ -466,26 +484,4 @@ AUTH_SETTINGS = {
     "PASSWORD_RESET_TTL_HOURS": env.int("PASSWORD_RESET_TTL_HOURS", default=2),
     # "Remember me" extends the refresh-token lifetime at login time.
     "REMEMBER_ME_REFRESH_DAYS": env.int("REMEMBER_ME_REFRESH_DAYS", default=30),
-}
-
-# --- Logging ---------------------------------------------------------------
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "{levelname} {asctime} {name} {process:d} {message}",
-            "style": "{",
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "verbose",
-        },
-    },
-    "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", default="INFO")},
-    "loggers": {
-        "django.db.backends": {"level": "WARNING", "handlers": ["console"], "propagate": False},
-    },
 }

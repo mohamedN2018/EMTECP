@@ -35,7 +35,8 @@ class StoreMembershipRepository(BaseRepository[StoreMembership]):
     model = StoreMembership
 
     def get_membership(self, *, store: Store, user) -> StoreMembership | None:
-        return self.get_or_none(store=store, user=user)
+        """Includes a removed member, so that adding them again can restore the row."""
+        return StoreMembership.all_objects.filter(store=store, user=user).first()
 
     def active_membership(self, *, store: Store, user) -> StoreMembership | None:
         return self.get_or_none(store=store, user=user, is_active=True)

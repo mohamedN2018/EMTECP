@@ -27,6 +27,17 @@ def atomic(func: Callable[..., T]) -> Callable[..., T]:
     return wrapper
 
 
+def lock_row(instance) -> None:
+    """Lock ``instance``'s row until the transaction ends and reload its values.
+
+    Call it first in any method that checks a status and then changes it. Two
+    requests that arrive together (a double-click, a retry) then run one after
+    the other, and the second one sees what the first one did.
+    """
+    type(instance)._base_manager.select_for_update().filter(pk=instance.pk).first()
+    instance.refresh_from_db()
+
+
 class BaseService:
     """Marker/base class for application services.
 

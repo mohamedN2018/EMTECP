@@ -9,7 +9,7 @@ PostgreSQL the lock is real; on SQLite (tests) it is a no-op.
 from __future__ import annotations
 
 from apps.core.exceptions import BusinessRuleError, ConflictError, NotFoundError, ValidationError
-from apps.core.services import BaseService, atomic
+from apps.core.services import BaseService, atomic, lock_row
 from apps.core.signals import stock_committed
 from apps.inventory.models import (
     ReservationStatus,
@@ -177,6 +177,7 @@ class InventoryService(BaseService):
 
     @atomic
     def release(self, *, reservation: StockReservation) -> None:
+        lock_row(reservation)
         if reservation.status != ReservationStatus.ACTIVE:
             return  # idempotent
         item = self._locked_item(
@@ -201,6 +202,7 @@ class InventoryService(BaseService):
     @atomic
     def commit(self, *, reservation: StockReservation) -> None:
         """Convert an active reservation into an actual stock deduction (a sale)."""
+        lock_row(reservation)
         if reservation.status != ReservationStatus.ACTIVE:
             raise ConflictError("Only an active reservation can be committed.")
         item = self._locked_item(
@@ -231,6 +233,23 @@ class InventoryService(BaseService):
             quantity=qty,
             reference=reservation.reference,
         )
+
+    @atomic
+    def restock(self, *, reservation: StockReservation) -> None:
+        """Undo a committed reservation: a sold item came back unsold."""
+        lock_row(reservation)
+        if reservation.status != ReservationStatus.COMMITTED:
+            return  # idempotent
+        self.receive(
+            store=reservation.store,
+            variant=reservation.variant,
+            warehouse=reservation.warehouse,
+            quantity=reservation.quantity,
+            reference=reservation.reference,
+            note="Order cancelled",
+        )
+        reservation.status = ReservationStatus.RELEASED
+        reservation.save(update_fields=["status", "updated_at"])
 
     @atomic
     def issue(

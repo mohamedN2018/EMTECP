@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 // Product/store imagery. Only REAL uploaded images are shown; when there is
 // none we render a clean, neutral local placeholder (no external/stock photos),
 // so what you see is always the seller's own image.
@@ -7,8 +9,8 @@ const neutralSvg = (w, h) =>
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
-      `<rect width="${w}" height="${h}" fill="#eef2f7"/>` +
-      `<g transform="translate(${w / 2} ${h / 2})" fill="#c3cddb">` +
+      `<rect width="${w}" height="${h}" fill="#ececec"/>` +
+      `<g transform="translate(${w / 2} ${h / 2})" fill="#c9c9c9">` +
       `<circle cx="${-w * 0.09}" cy="${-h * 0.07}" r="${Math.max(6, h * 0.06)}"/>` +
       `<path d="M${-w * 0.2} ${h * 0.16} L${-w * 0.05} ${-h * 0.05} L${w * 0.03} ${h * 0.09} L${w * 0.12} ${-h * 0.02} L${w * 0.2} ${h * 0.16} Z"/>` +
       `</g></svg>`
@@ -31,9 +33,9 @@ const brandColor = (name, fallback) => {
 export const productPlaceholder = (w = 400, h = 300) => {
   const dark = document.documentElement.classList.contains('dark');
   const c = brandColor(dark ? '--c-primary-400' : '--c-primary-600', '#E60000');
-  const bg = dark ? '#131e36' : '#f6f8fb';
+  const bg = dark ? '#202224' : '#f4f4f4';
   const bagFill = dark ? 'none' : brandColor('--c-primary-50', '#FFEBEB');
-  const sub = dark ? '#64748b' : '#9aa7b8';
+  const sub = dark ? '#a3a3a3' : '#8a8a8a';
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="EMTECP">` +
     `<rect width="${w}" height="${h}" fill="${bg}"/>` +
@@ -52,44 +54,29 @@ const realProductImage = (p) => p?.image || p?.images?.[0]?.image || p?.images?.
 
 export const productImage = (p) => realProductImage(p) || productPlaceholder();
 
-// Categories carry no uploaded image, so we render a distinct, deterministic
-// tile per category: a brand-coordinated gradient keyed on the name plus its
-// initial. Same name → same colour every time; different names look varied but
-// belong to one set (no repetitive grey boxes).
-const escapeXml = (s) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-// Warm + jewel tones that sit next to the orange/red brand palette.
-const CAT_HUES = [28, 8, 42, 174, 239, 347, 158, 262, 199, 96];
-
-export const catImage = (name = '', s = 400) => {
-  const label = String(name || '').trim();
-  let n = 0;
-  for (let i = 0; i < label.length; i += 1) n = (n + label.charCodeAt(i)) % 9973;
-  const hue = CAT_HUES[n % CAT_HUES.length];
-  const initial = escapeXml(label ? Array.from(label)[0].toUpperCase() : '★');
+// A category shows its uploaded picture, else a plain tile with its initial.
+const initialTile = (label, w, h) => {
+  const text = escapeXml(label ? Array.from(label)[0].toUpperCase() : 'E');
   return (
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">` +
-        `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-        `<stop offset="0" stop-color="hsl(${hue} 68% 52%)"/>` +
-        `<stop offset="1" stop-color="hsl(${(hue + 18) % 360} 70% 38%)"/>` +
-        `</linearGradient></defs>` +
-        `<rect width="${s}" height="${s}" fill="url(#g)"/>` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+        `<rect width="${w}" height="${h}" fill="#e9e9e9"/>` +
         `<text x="50%" y="52%" text-anchor="middle" dominant-baseline="central" ` +
-        `font-family="Cairo, 'Segoe UI', Arial, sans-serif" font-size="${s * 0.42}" ` +
-        `font-weight="800" fill="rgba(255,255,255,0.92)">${initial}</text>` +
-        `</svg>`
+        `font-family="Cairo, 'Segoe UI', Arial, sans-serif" font-size="${Math.min(w, h) * 0.42}" ` +
+        `font-weight="800" fill="#8a8a8a">${text}</text></svg>`
     )
   );
 };
+const escapeXml = (s) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export const catImage = (cat, s = 400) => cat?.image || initialTile(String(cat?.name || '').trim(), s, s);
 
 export const storeBanner = (store, w = 1200, h = 320) => store?.banner || neutralSvg(w, h);
 
-export const storeLogo = (store, size = 96) => store?.logo || neutralSvg(size, size);
-
-export const heroImage = (_key = 'hero', w = 1600, h = 520) => neutralSvg(w, h);
+export const storeLogo = (store, size = 96) =>
+  store?.logo || initialTile(String(store?.name || '').trim(), size, size);
 
 export const onImgError = (e) => {
   const el = e.target;
@@ -98,4 +85,21 @@ export const onImgError = (e) => {
   el.src = productPlaceholder();
 };
 
-export const money = (v, currency = '') => (v == null ? '—' : `${v} ${currency}`.trim());
+const plain = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const cents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// "32500.00", "EGP" -> "32,500 ج.م" (piastres only when there are any).
+export const money = (value, currency = '') => {
+  if (value == null || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  const label = currency === 'EGP' ? t('market.currencyEGP') : currency;
+  return `${(Number.isInteger(n) ? plain : cents).format(n)} ${label}`.trim();
+};
+
+// Whole-number discount for a "Save 15%" badge; 0 when the item is not on sale.
+export const discountPercent = (price, was) => {
+  const now = Number(price);
+  const before = Number(was);
+  return before > now && now >= 0 ? Math.round((1 - now / before) * 100) : 0;
+};

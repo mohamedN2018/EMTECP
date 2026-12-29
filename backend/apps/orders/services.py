@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.catalog.models import ProductStatus, ProductVariant
 from apps.core.exceptions import (
@@ -12,17 +13,19 @@ from apps.core.exceptions import (
     ConflictError,
     ValidationError,
 )
-from apps.core.services import BaseService, atomic
+from apps.core.services import BaseService, atomic, lock_row
 from apps.core.signals import (
     order_cancelled,
     order_confirmed,
     order_placed,
+    order_settled,
     order_status_changed,
 )
 from apps.inventory.models import ReservationStatus, StockItem, StockReservation
 from apps.inventory.services import InventoryService
 from apps.orders.models import (
     FULFILLMENT_NEXT,
+    STAFF_CANCELLABLE,
     Cart,
     CartItem,
     CartStatus,
@@ -37,6 +40,13 @@ _CENTS = Decimal("0.01")
 
 def _money(value) -> Decimal:
     return Decimal(value).quantize(_CENTS, rounding=ROUND_HALF_UP)
+
+
+def _sellable_stock(variant):
+    """Stock rows a new order may take from (open warehouses only)."""
+    return StockItem.objects.filter(
+        variant=variant, warehouse__is_active=True, warehouse__is_deleted=False
+    )
 
 
 def _available_for(variant) -> int:
@@ -62,7 +72,7 @@ def _available_for(variant) -> int:
                 variant=variant, status=LicenseKeyStatus.AVAILABLE
             ).count()
         return 1_000_000
-    agg = StockItem.objects.filter(variant=variant).aggregate(
+    agg = _sellable_stock(variant).aggregate(
         on_hand=Sum("quantity"), reserved=Sum("reserved_quantity")
     )
     return max((agg["on_hand"] or 0) - (agg["reserved"] or 0), 0)
@@ -90,7 +100,7 @@ class CartService(BaseService):
                 code="variant_unavailable",
                 errors={"variant_id": ["Not available in this store."]},
             )
-        if variant.product.status != ProductStatus.PUBLISHED:
+        if variant.product.status != ProductStatus.PUBLISHED or not variant.product.is_active:
             raise BusinessRuleError(
                 "This product is not available for purchase.", code="not_purchasable"
             )
@@ -185,9 +195,10 @@ class CheckoutService(BaseService):
         lat=None,
         lng=None,
     ) -> Order:
+        # Locked: submitting the same cart twice must place one order.
         cart = (
-            Cart.objects.filter(store=store, user=user, status=CartStatus.ACTIVE)
-            .prefetch_related("items__variant__product")
+            Cart.objects.select_for_update()
+            .filter(store=store, user=user, status=CartStatus.ACTIVE)
             .first()
         )
         # A paused/closed/removed store never takes new orders (it's already hidden
@@ -202,6 +213,8 @@ class CheckoutService(BaseService):
         items = list(cart.items.select_related("variant__product")) if cart else []
         if not items:
             raise ValidationError("Your cart is empty.", code="empty_cart")
+        items.sort(key=lambda item: str(item.variant_id))  # one lock order for everybody
+        self._assert_still_sellable(store=store, user=user, items=items)
 
         # If a cashier (POS) is linked, verify its LIVE stock before taking payment,
         # so the buyer sees "unavailable" rather than a rejected order afterwards.
@@ -235,7 +248,16 @@ class CheckoutService(BaseService):
         # this destination inside one of them (or a default zone).
         from apps.shipping.services import ShippingService
 
+        country = (country or "").strip().upper() or None
         ShippingService().assert_deliverable(store=store, country=country, lat=lat, lng=lng)
+        self._assert_shipping_chosen(
+            store=store,
+            items=items,
+            method_id=shipping_method_id,
+            country=country,
+            lat=lat,
+            lng=lng,
+        )
 
         priced = self._price_cart(
             store=store,
@@ -261,6 +283,7 @@ class CheckoutService(BaseService):
             tax_total=fx(priced["tax_total"]),
             shipping_total=fx(priced["shipping_total"]),
             total=fx(priced["total"]),
+            base_total=priced["total"],
             coupon_code=coupon.code if coupon else "",
             shipping_method=method.name if method else "",
             shipping_address=shipping_address,
@@ -367,6 +390,7 @@ class CheckoutService(BaseService):
             .first()
         )
         items = list(cart.items.select_related("variant__product")) if cart else []
+        self._refresh_prices(store=store, user=user, items=items)
         order_currency, _ = self._resolve_currency(store=store, currency=currency)
         empty = {
             "currency": order_currency,
@@ -386,6 +410,7 @@ class CheckoutService(BaseService):
         country = address_country or country
         lat = addr_lat if addr_lat is not None else lat
         lng = addr_lng if addr_lng is not None else lng
+        country = (country or "").strip().upper() or None
 
         shipping = ShippingService()
         deliverable = shipping.is_deliverable(store=store, country=country, lat=lat, lng=lng)
@@ -413,11 +438,14 @@ class CheckoutService(BaseService):
         }
 
     @atomic
-    def confirm_order(self, *, order: Order) -> Order:
+    def confirm_order(self, *, order: Order, by_buyer: bool = False) -> Order:
+        lock_row(order)
         if order.status != OrderStatus.PENDING:
             raise ConflictError("Only a pending order can be confirmed.")
         self._assert_fraud_cleared(order)
-        for reservation in self._active_reservations(order):
+        if by_buyer:
+            self._assert_paid_if_digital(order)
+        for reservation in self._reservations(order, ReservationStatus.ACTIVE):
             self.inventory.commit(reservation=reservation)
         order.status = OrderStatus.CONFIRMED
         order.save(update_fields=["status", "updated_at"])
@@ -426,27 +454,74 @@ class CheckoutService(BaseService):
         from apps.catalog.services import DigitalFulfillmentService
 
         DigitalFulfillmentService().fulfill(order=order)
-        # Award loyalty points (no-op when the store's earn rate is 0).
-        from apps.rewards.services import LoyaltyService
-
-        LoyaltyService().earn_for_order(order=order)
         self._record_event(order, OrderStatus.CONFIRMED)
         order_confirmed.send(sender=self.__class__, order=order)
+        self.settle_if_due(order=order)
         return order
 
     @atomic
-    def cancel_order(self, *, order: Order) -> Order:
+    def settle_if_due(self, *, order: Order) -> None:
+        """Credit the seller and the buyer's rewards once the money is really in.
+
+        That is when a payment was captured, or on delivery for cash orders. An
+        order that is only confirmed has not been paid for yet.
+        """
+        if order.settled_at or order.status in (OrderStatus.PENDING, OrderStatus.CANCELLED):
+            return
+        if order.status != OrderStatus.DELIVERED and not self._captured_payments(order).exists():
+            return
+        order.settled_at = timezone.now()
+        order.save(update_fields=["settled_at", "updated_at"])
+        order_settled.send(sender=self.__class__, order=order)
+
+    @atomic
+    def cancel_order(self, *, order: Order, by_staff: bool = False, note: str = "") -> Order:
+        """Cancel an order: free or return its stock, give back money and coupon.
+
+        A buyer can cancel only while the order is pending. The store can cancel
+        until delivery (e.g. the customer refused the parcel); after delivery the
+        way back is a return request.
+        """
+        lock_row(order)
         if order.status == OrderStatus.CANCELLED:
             return order
-        if order.status == OrderStatus.CONFIRMED:
-            raise ConflictError("A confirmed order cannot be cancelled here.")
-        for reservation in self._active_reservations(order):
+        if order.status not in (STAFF_CANCELLABLE if by_staff else (OrderStatus.PENDING,)):
+            raise ConflictError(
+                "This order can no longer be cancelled.", code="order_not_cancellable"
+            )
+        for reservation in self._reservations(order, ReservationStatus.ACTIVE):
             self.inventory.release(reservation=reservation)
+        for reservation in self._reservations(order, ReservationStatus.COMMITTED):
+            self.inventory.restock(reservation=reservation)
         order.status = OrderStatus.CANCELLED
         order.save(update_fields=["status", "updated_at"])
-        self._record_event(order, OrderStatus.CANCELLED)
+        self._return_payments(order)
+
+        from apps.promotions.services import PromotionService
+
+        PromotionService().unredeem(order=order)
+        self._record_event(order, OrderStatus.CANCELLED, note)
         order_cancelled.send(sender=self.__class__, order=order)
         return order
+
+    @staticmethod
+    def _captured_payments(order: Order):
+        from apps.payments.models import PaymentStatus
+
+        return order.payments.filter(status=PaymentStatus.CAPTURED)
+
+    def _return_payments(self, order: Order) -> None:
+        """Void open payments and refund the captured one when an order is cancelled."""
+        from apps.payments.models import PaymentStatus
+        from apps.payments.services import PaymentService
+
+        for payment in self._captured_payments(order):
+            PaymentService().refund_or_credit(
+                payment=payment, amount=payment.amount - payment.refunded_amount
+            )
+        order.payments.filter(status__in=(PaymentStatus.PENDING, PaymentStatus.PROCESSING)).update(
+            status=PaymentStatus.CANCELLED
+        )
 
     @atomic
     def advance_status(
@@ -458,6 +533,7 @@ class CheckoutService(BaseService):
             new_status = OrderStatus(status)
         except ValueError as exc:
             raise ValidationError("Unknown order status.", code="invalid_status") from exc
+        lock_row(order)
         if new_status not in FULFILLMENT_NEXT.get(order.status, set()):
             raise ConflictError(
                 f"An order can't move from '{order.status}' to '{new_status}'.",
@@ -474,6 +550,7 @@ class CheckoutService(BaseService):
         order.save(update_fields=fields)
         self._record_event(order, new_status, note)
         order_status_changed.send(sender=self.__class__, order=order, status=new_status)
+        self.settle_if_due(order=order)
         return order
 
     @atomic
@@ -486,14 +563,24 @@ class CheckoutService(BaseService):
             new_status = OrderStatus(status)
         except ValueError as exc:
             raise ValidationError("Unknown order status.", code="invalid_status") from exc
+        lock_row(order)
         if order.status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
             return order  # already final
-        if order.status == new_status:
+        if order.status == new_status or new_status == OrderStatus.PENDING:
             return order
+        note = note or "Updated by the cashier"
+        if new_status == OrderStatus.CANCELLED:
+            return self.cancel_order(order=order, by_staff=True, note=note)
+        if order.status == OrderStatus.PENDING:
+            # Deduct the stock and run the fraud check like any other confirmation.
+            self.confirm_order(order=order)
+            if new_status == OrderStatus.CONFIRMED:
+                return order
         order.status = new_status
         order.save(update_fields=["status", "updated_at"])
-        self._record_event(order, new_status, note or "Updated by the cashier")
+        self._record_event(order, new_status, note)
         order_status_changed.send(sender=self.__class__, order=order, status=new_status)
+        self.settle_if_due(order=order)
         return order
 
     @staticmethod
@@ -501,6 +588,74 @@ class CheckoutService(BaseService):
         OrderEvent.objects.create(store=order.store, order=order, status=status, note=note or "")
 
     # --- Helpers ---
+    def _refresh_prices(self, *, store, user, items) -> bool:
+        """Bring cart lines to today's price; True when any of them changed."""
+        changed = False
+        for item in items:
+            price = CartService._resolve_price(
+                store=store, variant=item.variant, user=user, quantity=item.quantity
+            )
+            if price != item.unit_price:
+                item.unit_price = price
+                item.save(update_fields=["unit_price", "updated_at"])
+                changed = True
+        return changed
+
+    def _assert_still_sellable(self, *, store, user, items) -> None:
+        """A cart can be weeks old: re-check every line before taking the order."""
+        gone = [
+            item.variant.product.name
+            for item in items
+            if not item.variant.is_active
+            or item.variant.is_deleted
+            or item.variant.product.is_deleted
+            or not item.variant.product.is_active
+            or item.variant.product.status != ProductStatus.PUBLISHED
+        ]
+        if gone:
+            raise ConflictError(
+                "Some items are no longer available.",
+                code="out_of_stock",
+                errors={"out_of_stock": gone},
+            )
+        if self._refresh_prices(store=store, user=user, items=items):
+            # Never charge a price the buyer has not seen. (The new prices are
+            # saved by the next quote; this transaction rolls back.)
+            raise ConflictError(
+                "Some prices changed. Review your cart and order again.", code="cart_changed"
+            )
+
+    @staticmethod
+    def _assert_shipping_chosen(*, store, items, method_id, country, lat, lng) -> None:
+        from apps.catalog.models import ProductType
+        from apps.shipping.services import ShippingService
+
+        if method_id or all(i.variant.product.product_type == ProductType.DIGITAL for i in items):
+            return
+        if (
+            ShippingService()
+            .available_methods(store=store, country=country or store.country, lat=lat, lng=lng)
+            .exists()
+        ):
+            raise ValidationError(
+                "Choose a shipping method.",
+                code="shipping_method_required",
+                errors={"shipping_method_id": ["Choose a shipping method."]},
+            )
+
+    def _assert_paid_if_digital(self, order: Order) -> None:
+        """Codes and downloads are handed over on confirmation, so pay first."""
+        from apps.catalog.models import ProductType
+
+        if (
+            order.total > 0
+            and order.items.filter(variant__product__product_type=ProductType.DIGITAL).exists()
+            and not self._captured_payments(order).exists()
+        ):
+            raise BusinessRuleError(
+                "Digital items are delivered after payment.", code="payment_required"
+            )
+
     def _resolve_discount(self, *, store, user, code: str, subtotal: Decimal):
         """Re-validate the cart's coupon at checkout; return (coupon|None, discount)."""
         if not code:
@@ -618,7 +773,7 @@ class CheckoutService(BaseService):
     def _reserve(self, *, store, variant, quantity: int, reference: str) -> None:
         needed = quantity
         candidates = sorted(
-            StockItem.objects.filter(variant=variant).select_related("warehouse"),
+            _sellable_stock(variant).select_related("warehouse"),
             key=lambda s: s.available_quantity,
             reverse=True,
         )
@@ -642,13 +797,20 @@ class CheckoutService(BaseService):
             )
 
     @staticmethod
-    def _active_reservations(order: Order):
+    def _reservations(order: Order, status):
+        # Sorted so that concurrent orders lock stock rows in the same order.
         return StockReservation.objects.filter(
-            reference=f"order:{order.id}", status=ReservationStatus.ACTIVE
-        )
+            reference=f"order:{order.id}", status=status
+        ).order_by("variant_id", "warehouse_id")
 
     @staticmethod
     def _generate_number(store) -> str:
+        from apps.stores.models import StoreSettings
+
+        # The settings row is the store's counter lock: checkouts take numbers in turn.
+        StoreSettings.objects.select_for_update().filter(store=store).first()
         prefix = store.settings.order_number_prefix or "ORD"
         sequence = Order.all_objects.filter(store=store).count() + 1
+        while Order.all_objects.filter(store=store, number=f"{prefix}-{sequence:06d}").exists():
+            sequence += 1
         return f"{prefix}-{sequence:06d}"

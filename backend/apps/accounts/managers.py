@@ -26,6 +26,12 @@ class UserManager(BaseUserManager.from_queryset(UserQuerySet)):
     def get_queryset(self) -> UserQuerySet:
         return super().get_queryset().filter(is_deleted=False)
 
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        """Lower-case the whole address: phones like to capitalise the first letter,
+        and no mail provider treats "Sara@" and "sara@" as two people."""
+        return (email or "").strip().lower()
+
     def _create_user(self, email: str, password: str | None, **extra_fields: Any) -> User:
         if not email:
             raise ValueError("Users must have an email address.")

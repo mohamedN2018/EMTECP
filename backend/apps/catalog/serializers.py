@@ -268,7 +268,7 @@ class DownloadGrantSerializer(serializers.ModelSerializer):
     remaining_downloads = serializers.SerializerMethodField()
     can_download = serializers.SerializerMethodField()
     license_keys = serializers.SerializerMethodField()
-    download_url = serializers.SerializerMethodField()
+    has_file = serializers.SerializerMethodField()
 
     class Meta:
         model = DownloadGrant
@@ -277,7 +277,7 @@ class DownloadGrantSerializer(serializers.ModelSerializer):
             "order",
             "variant",
             "token",
-            "download_url",
+            "has_file",
             "download_limit",
             "download_count",
             "remaining_downloads",
@@ -294,8 +294,9 @@ class DownloadGrantSerializer(serializers.ModelSerializer):
     def get_can_download(self, obj) -> bool:
         return obj.can_download()
 
-    def get_download_url(self, obj) -> str:
-        return obj.digital_asset.download_url if obj.digital_asset else ""
+    def get_has_file(self, obj) -> bool:
+        # The address itself is only handed out by DownloadView, which counts it.
+        return bool(obj.digital_asset and obj.digital_asset.download_url)
 
     def get_license_keys(self, obj) -> list[str]:
         from apps.catalog.models import LicenseKeyStatus

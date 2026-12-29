@@ -9,10 +9,11 @@ from django.db.models import F
 from apps.core.exceptions import (
     BusinessRuleError,
     ConflictError,
+    DomainError,
     NotFoundError,
     ValidationError,
 )
-from apps.core.services import BaseService, atomic
+from apps.core.services import BaseService, atomic, lock_row
 from apps.promotions.models import (
     Campaign,
     CampaignProduct,
@@ -89,6 +90,13 @@ class PromotionService(BaseService):
                     code="per_user_limit_reached",
                 )
 
+    def is_usable(self, *, coupon: Coupon, user, subtotal: Decimal) -> bool:
+        try:
+            self._assert_usable(coupon=coupon, user=user, subtotal=subtotal)
+        except DomainError:
+            return False
+        return True
+
     def compute_discount(self, *, coupon: Coupon, subtotal: Decimal) -> Decimal:
         if coupon.discount_type == DiscountType.PERCENTAGE:
             discount = subtotal * coupon.value / Decimal("100")
@@ -104,10 +112,22 @@ class PromotionService(BaseService):
 
     @atomic
     def redeem(self, *, store, coupon: Coupon, user, order, amount: Decimal) -> CouponRedemption:
+        # Re-check the limits under a lock: buyers may use the last one together.
+        lock_row(coupon)
+        self._assert_usable(coupon=coupon, user=user, subtotal=order.to_base(order.subtotal))
         Coupon.objects.filter(pk=coupon.pk).update(used_count=F("used_count") + 1)
         return CouponRedemption.objects.create(
             store=store, coupon=coupon, user=user, order=order, amount=amount
         )
+
+    @atomic
+    def unredeem(self, *, order) -> None:
+        """Give the coupon use back when its order is cancelled."""
+        for redemption in CouponRedemption.objects.filter(order=order):
+            Coupon.objects.filter(pk=redemption.coupon_id, used_count__gt=0).update(
+                used_count=F("used_count") - 1
+            )
+            redemption.delete()
 
 
 class CampaignService(BaseService):

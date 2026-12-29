@@ -4,6 +4,7 @@ import { useTenantStore } from '@/stores/tenant';
 import { activeStore } from '@/services/http';
 import { PAGE_AREA } from '@/utils/permissions';
 import { t } from '@/i18n';
+import { setSeo } from '@/utils/seo';
 
 // Layouts are eager (small, always needed); pages are lazy for route-splitting.
 import StoreLayout from '@/layouts/StoreLayout.vue';
@@ -56,7 +57,8 @@ const routes = [
       { path: 'store/:slug', name: 'store', component: () => import('@/pages/store/StorePage.vue') },
       { path: 'products', name: 'products', component: () => import('@/pages/store/Products.vue') },
       { path: 'support', name: 'support', component: () => import('@/pages/store/Support.vue') },
-      { path: 'testimonials', name: 'testimonials', component: () => import('@/pages/store/Testimonials.vue') },
+      { path: 'open-store', name: 'open-store', component: () => import('@/pages/store/OpenStore.vue') },
+      { path: 'testimonials', redirect: { name: 'home' } },
       {
         path: 'product/:id',
         name: 'product',
@@ -120,8 +122,6 @@ const router = createRouter({
   }
 });
 
-const BRAND = 'إم تيك بي | EMTECP';
-
 // Dynamic document titles — resolved through i18n so the tab follows the locale.
 const TITLE_KEYS = {
   home: 'nav.home',
@@ -129,7 +129,7 @@ const TITLE_KEYS = {
   store: 'nav.stores',
   products: 'shop.title',
   support: 'support.title',
-  testimonials: 'home.testimonials',
+  'open-store': 'launch.title',
   product: 'product.shopDetail',
   cart: 'cart.title',
   checkout: 'checkout.title',
@@ -178,8 +178,12 @@ router.afterEach((to) => {
   const name = to.name || '';
   const consoleMatch = /^(?:admin|seller)-(.+)$/.exec(name);
   const key = consoleMatch ? CONSOLE_TITLE_KEYS[consoleMatch[1]] : TITLE_KEYS[name];
-  const label = key ? t(key) : '';
-  document.title = label ? `${label} · ${BRAND}` : BRAND;
+  // Only public shopping pages belong in search results; product and store
+  // pages replace this with their own details once loaded.
+  setSeo({
+    title: key && name !== 'home' ? t(key) : '',
+    noindex: !['home', 'stores', 'store', 'products', 'product', 'support', 'open-store'].includes(name)
+  });
 });
 
 router.beforeEach(async (to) => {

@@ -1,30 +1,27 @@
 <script setup>
-import { computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
-import { heroImage } from '@/utils/media';
 
-// items: [{ label, to? }] — last item is the current page.
-const props = defineProps({
+// Compact page header. items: [{ label, to? }] — the last item is the current page.
+defineProps({
   title: { type: String, required: true },
-  items: { type: Array, default: () => [] },
-  image: { type: String, default: '' }
+  subtitle: { type: String, default: '' },
+  items: { type: Array, default: () => [] }
 });
-
-const bg = computed(() => props.image || heroImage('page-header', 1600, 400));
 </script>
 
 <template>
-  <section class="page-hero" :style="{ backgroundImage: `url(${bg})` }">
-    <div class="container relative text-center text-white">
-      <h1 class="font-heading text-3xl font-black uppercase tracking-wide lg:text-4xl">{{ title }}</h1>
-      <nav class="mt-3 flex items-center justify-center gap-1.5 text-sm">
-        <RouterLink :to="{ name: 'home' }" class="text-white/80 hover:text-primary-400">{{ $t('nav.home') }}</RouterLink>
+  <section class="border-b border-slate-200 bg-white">
+    <div class="container py-4 lg:py-5">
+      <nav aria-label="breadcrumb" class="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+        <RouterLink :to="{ name: 'home' }" class="text-muted hover:text-primary-600">{{ $t('nav.home') }}</RouterLink>
         <template v-for="(item, i) in items" :key="i">
-          <ChevronRight class="h-4 w-4 text-white/50 rtl:rotate-180" />
-          <RouterLink v-if="item.to && i < items.length - 1" :to="item.to" class="text-white/80 hover:text-primary-400">{{ item.label }}</RouterLink>
-          <span v-else class="text-primary-400">{{ item.label }}</span>
+          <ChevronRight class="h-3.5 w-3.5 text-slate-400 rtl:rotate-180" />
+          <RouterLink v-if="item.to && i < items.length - 1" :to="item.to" class="text-muted hover:text-primary-600">{{ item.label }}</RouterLink>
+          <span v-else class="text-ink" aria-current="page">{{ item.label }}</span>
         </template>
       </nav>
+      <h1 class="mt-1 font-heading text-xl font-extrabold text-ink lg:text-2xl">{{ title }}</h1>
+      <p v-if="subtitle" class="text-sm text-muted">{{ subtitle }}</p>
     </div>
   </section>
 </template>

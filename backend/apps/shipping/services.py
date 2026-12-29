@@ -77,24 +77,19 @@ class ShippingService(BaseService):
         lat=None,
         lng=None,
     ):
-        method = (
-            ShippingMethod.objects.filter(id=method_id, is_active=True)
-            .select_related("zone")
-            .first()
-        )
-        if method is None:
+        if not ShippingMethod.objects.filter(id=method_id, is_active=True).exists():
             raise ValidationError(
                 "Shipping method not available.",
                 code="method_unavailable",
                 errors={"shipping_method_id": ["Not available in this store."]},
             )
-        zone = method.zone
-        serves = (
-            zone.is_default
-            or (zone.is_geo and zone.covers_point(lat, lng))
-            or (not zone.is_geo and zone.covers(country))
+        # Exactly the methods offered for this destination, not merely an active one.
+        method = (
+            self.available_methods(store=store, country=country, lat=lat, lng=lng)
+            .filter(id=method_id)
+            .first()
         )
-        if not serves:
+        if method is None:
             raise BusinessRuleError(
                 "This shipping method does not serve the destination.",
                 code="method_not_serviceable",

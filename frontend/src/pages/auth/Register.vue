@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { Mail, Lock, AlertCircle } from 'lucide-vue-next';
 import FormField from '@/components/ui/FormField.vue';
 import PasswordStrength from '@/components/ui/PasswordStrength.vue';
@@ -11,6 +11,7 @@ import { errorMessage } from '@/services/http';
 import { t } from '@/i18n';
 import { useValidation, email, min, sameAs } from '@/utils/validators';
 
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const ui = useUiStore();
@@ -40,7 +41,7 @@ const submit = async () => {
   try {
     await auth.register(form.value);
     ui.success(t('auth.accountCreated'));
-    router.push({ name: 'login' });
+    router.push({ name: 'login', query: route.query });
   } catch (e) {
     error.value = errorMessage(e);
   } finally {

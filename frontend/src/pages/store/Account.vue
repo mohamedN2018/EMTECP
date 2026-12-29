@@ -305,6 +305,16 @@ const loadDownloads = async () => {
     downloadsLoading.value = false;
   }
 };
+// Each click uses one of the allowed downloads and returns a short-lived link.
+const download = async (grant) => {
+  try {
+    const { data } = await shop.download(cart.headers, grant.token);
+    window.location.assign(data.download_url);
+    loadDownloads();
+  } catch (e) {
+    ui.error(errorMessage(e));
+  }
+};
 
 // --- Referrals ------------------------------------------------------------
 const referralStats = ref(null);
@@ -608,7 +618,7 @@ onMounted(() => {
                   <p v-if="d.license_keys?.length" class="mt-1 text-xs text-muted">{{ $t('account.keysLabel') }}: {{ d.license_keys.join(', ') }}</p>
                 </div>
               </div>
-              <a v-if="d.can_download && d.download_url" :href="d.download_url" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><Download class="h-4 w-4" /> {{ $t('account.download') }}</a>
+              <button v-if="d.can_download && d.has_file" type="button" class="btn btn-primary btn-sm" @click="download(d)"><Download class="h-4 w-4" /> {{ $t('account.download') }}</button>
               <span v-else class="chip border-slate-200 text-slate-500">{{ $t('account.unavailable') }}</span>
             </div>
           </div>

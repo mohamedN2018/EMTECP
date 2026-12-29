@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from apps.inventory.models import StockItem
 from apps.orders.models import OrderStatus
+from apps.orders.tests.helpers import pay
 from apps.payments.models import PaymentStatus
 
 pytestmark = pytest.mark.django_db
@@ -37,12 +38,17 @@ def test_create_payment_initiates(make_store, place_order):
     assert resp.json()["data"]["status"] == PaymentStatus.PROCESSING
 
 
-def test_capture_confirms_order_and_commits_stock(make_store, place_order):
+def test_capture_confirms_order_and_commits_stock(make_store, make_user, place_order, store_client):
     store = make_store()
     client, _buyer, variant, order = place_order(store, qty=3, stock=10)
     payment = _create_payment(client, order["id"]).json()["data"]
 
-    capture = client.post(reverse("v1:payments:capture", kwargs={"payment_id": payment["id"]}))
+    # Cash is marked as collected by the store, never by the buyer.
+    refused = client.post(reverse("v1:payments:capture", kwargs={"payment_id": payment["id"]}))
+    assert refused.status_code == 403
+    capture = store_client(store.owner, store).post(
+        reverse("v1:payments:manage-capture", kwargs={"payment_id": payment["id"]})
+    )
     assert capture.status_code == 200
     assert capture.json()["data"]["status"] == PaymentStatus.CAPTURED
 
@@ -57,8 +63,7 @@ def test_capture_confirms_order_and_commits_stock(make_store, place_order):
 def test_cannot_pay_a_confirmed_order(make_store, place_order):
     store = make_store()
     client, _buyer, _variant, order = place_order(store)
-    payment = _create_payment(client, order["id"]).json()["data"]
-    client.post(reverse("v1:payments:capture", kwargs={"payment_id": payment["id"]}))
+    pay(order["id"])
 
     # Order is now confirmed; a new payment cannot be created.
     resp = _create_payment(client, order["id"])

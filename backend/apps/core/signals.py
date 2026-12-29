@@ -20,6 +20,13 @@ order_cancelled = django.dispatch.Signal()
 # kwargs: order, status (new fulfillment status)
 order_status_changed = django.dispatch.Signal()
 
+# The order's money is really in: a payment was captured, or the order was
+# delivered (cash on delivery). Sent once per order. kwargs: order
+order_settled = django.dispatch.Signal()
+# Money went back to the buyer. kwargs: order, amount (store currency),
+# to_wallet (True when it stayed in the store as credit)
+order_refunded = django.dispatch.Signal()
+
 # Stock left a warehouse for good (a sale commit or a production issue).
 # kwargs: store, variant, warehouse, quantity, reference
 stock_committed = django.dispatch.Signal()

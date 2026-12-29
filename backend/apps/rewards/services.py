@@ -154,7 +154,7 @@ class LoyaltyService(BaseService):
         rate = Decimal(str(settings.REWARDS.get("LOYALTY_EARN_RATE", 0)))
         if rate <= 0:
             return
-        points = int(order.total * rate)
+        points = int(order.to_base(order.total) * rate)
         if points <= 0:
             return
         self.earn(
@@ -163,6 +163,28 @@ class LoyaltyService(BaseService):
             points=points,
             reason="order",
             reference=f"order:{order.id}",
+        )
+
+    @atomic
+    def take_back_for_refund(self, *, order, amount) -> None:
+        """Remove the points earned on refunded money (never below zero)."""
+        earned = LoyaltyTransaction.objects.filter(
+            store=order.store,
+            account__user=order.user,
+            txn_type=LoyaltyTxnType.EARN,
+            reference=f"order:{order.id}",
+        ).first()
+        paid = order.to_base(order.total)
+        if earned is None or paid <= 0:
+            return
+        account = LoyaltyAccount.objects.select_for_update().get(pk=earned.account_id)
+        points = min(int(earned.points * min(amount, paid) / paid), account.points)
+        if points <= 0:
+            return
+        account.points -= points
+        account.save(update_fields=["points", "updated_at"])
+        self._log(
+            order.store, account, LoyaltyTxnType.REDEEM, points, "refund", f"order:{order.id}"
         )
 
     @atomic
@@ -246,7 +268,7 @@ class ReferralService(BaseService):
         if referral is None:
             return
         min_order = _money(settings.REWARDS.get("REFERRAL_MIN_ORDER", "0.00"))
-        if order.total < min_order:
+        if order.to_base(order.total) < min_order:
             return
         referrer_reward = _money(settings.REWARDS.get("REFERRER_REWARD", "0.00"))
         referee_reward = _money(settings.REWARDS.get("REFEREE_REWARD", "0.00"))

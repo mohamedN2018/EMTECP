@@ -51,7 +51,9 @@ class PricingService(BaseService):
     def _buyer_group(self, *, store, user) -> CustomerGroup | None:
         if user is not None and getattr(user, "is_authenticated", False):
             membership = (
-                CustomerGroupMembership.objects.filter(store=store, user=user)
+                CustomerGroupMembership.objects.filter(
+                    store=store, user=user, customer_group__is_deleted=False
+                )
                 .select_related("customer_group")
                 .first()
             )
@@ -166,5 +168,13 @@ class PricingService(BaseService):
         for field in ("min_quantity", "rule_type", "value", "is_active"):
             if field in data:
                 setattr(instance, field, data[field])
+        # Checked on the merged rule: changing only the type or only the value can
+        # turn "900 EGP" into "900% off", which sells the product for nothing.
+        if instance.rule_type == PriceRuleType.PERCENT_DISCOUNT and instance.value > 100:
+            raise ValidationError(
+                "A percentage discount cannot exceed 100.",
+                code="invalid_percentage",
+                errors={"value": ["Cannot exceed 100."]},
+            )
         instance.save()
         return instance

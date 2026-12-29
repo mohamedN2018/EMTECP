@@ -146,7 +146,7 @@ class PlatformStoreDetailView(BaseAPIView):
         if data.get("is_deleted") is False and store.is_deleted:
             store.restore()
         if "status" in data:
-            svc.update_store(store=store, data={"status": data["status"]})
+            svc.set_platform_status(store=store, status=data["status"])
         if "is_verified" in data:
             if data["is_verified"]:
                 store.mark_verified()
@@ -229,8 +229,7 @@ class PlatformSellerListView(BaseAPIView):
                 owner=seller, data={"name": store_name, "country": data.get("country", "")}
             )
             if store.status != StoreStatus.ACTIVE:
-                store.status = StoreStatus.ACTIVE
-                store.save(update_fields=["status", "updated_at"])
+                StoreService().set_platform_status(store=store, status=StoreStatus.ACTIVE)
 
         return APIResponse.success(
             SellerSerializer(_seller_with_counts(seller.id)).data,

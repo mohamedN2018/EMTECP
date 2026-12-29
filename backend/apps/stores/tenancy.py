@@ -1,7 +1,8 @@
 """Tenant resolution: map an incoming request to its ``Store``.
 
 Wired into ``CurrentRequestMiddleware`` via ``settings.TENANT_RESOLVER``. Resolution
-order: ``X-Store-Id`` header, then ``X-Store-Slug`` header, then subdomain. Returns
+order: ``X-Store-Id`` header, then ``X-Store-Slug`` header, then subdomain
+(when ``TENANT_BASE_DOMAIN`` is set). Returns
 ``None`` (and performs no DB query) when the request carries no store hint — so
 storeless endpoints (auth, docs) pay nothing.
 """
@@ -29,12 +30,14 @@ def _ttl() -> int:
 
 
 def _slug_from_host(request) -> str | None:
-    host = request.get_host().split(":")[0]
-    labels = host.split(".")
-    # Require a real subdomain (e.g. acme.example.com), not a bare/2-label host.
-    if len(labels) < 3:
+    # Only under the domain configured for store subdomains. Guessing from the
+    # number of labels would turn the site's own address (shop.example.com) into
+    # a store that anyone could register.
+    base = getattr(settings, "TENANT_BASE_DOMAIN", "")
+    host = request.get_host().split(":")[0].lower()
+    if not base or not host.endswith(f".{base}"):
         return None
-    candidate = labels[0]
+    candidate = host[: -len(base) - 1]
     return None if candidate in _IGNORED_SUBDOMAINS else candidate
 
 
